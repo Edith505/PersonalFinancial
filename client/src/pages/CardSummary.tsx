@@ -27,36 +27,16 @@ export function CardSummary({
     <div className="px-6 pb-5 space-y-3">
       {a.type === "CREDIT" ? (
         <>
-          <div className="space-y-2 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-400/10">
-            <p className="text-xs font-medium">Solde dû</p>
-            <strong className="block text-xl tabular-nums">{money(due)}</strong>
-            {a.limit && BigInt(a.limit) > 0n && (
-              <>
-                <progress
-                  aria-label="Crédit utilisé"
-                  className="block h-2 w-full overflow-hidden rounded-full"
-                  value={Number(due)}
-                  max={Number(a.limit)}
-                />
-                <p className="text-sm">
-                  {due > BigInt(a.limit)
-                    ? "Dépassement de " + money(due - BigInt(a.limit))
-                    : "Disponible " + money(BigInt(a.limit) - due)}{" "}
-                  · Limite {money(a.limit)}
-                </p>
-              </>
-            )}
-          </div>
-          {(a.closing || a.due) && (
-            <p className="text-sm">
-              {[
-                a.closing && "Clôture le " + a.closing,
-                a.due && "Échéance le " + a.due,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+          <strong>Solde dû {money(due)}</strong>
+          {a.limit && (
+            <p>
+              Disponible {money(BigInt(a.limit) - due)} sur {money(a.limit)}
             </p>
           )}
+          <p>
+            Clôture le {a.closing ?? "jour non défini"} · Échéance le{" "}
+            {a.due ?? "jour non défini"}
+          </p>
           <details>
             <summary>Conditions du compte de crédit</summary>
             <Action

@@ -149,7 +149,7 @@ export function CardColorPicker({ value, onChange, ...face }: Props) {
           </label>
         ))}
       </div>
-      <div aria-hidden="true" className="max-w-80">
+      <div aria-hidden="true" className="bank-frame max-w-80">
         <CardFace color={value} {...face} />
       </div>
     </fieldset>
