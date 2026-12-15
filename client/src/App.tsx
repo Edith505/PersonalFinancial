@@ -12,6 +12,7 @@ import { CardsPage } from "@/pages/CardsPage";
 import { ProfilesPage } from "@/pages/ProfilesPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import {PlanningPage} from "@/pages/PlanningPage";
+import {ReportsPage} from "@/pages/ReportsPage";
 
 export default function App() {
   return (
@@ -43,6 +44,8 @@ export default function App() {
                   <SettingsPage />
                 ) : ["/savings","/goals","/projects","/debts","/schedule"].includes(path) ? (
                   <PlanningPage key={path} path={path}/>
+                ) : ["/reports","/analytics","/income"].includes(path) ? (
+                  <ReportsPage key={path} path={path}/>
                 ) : (
                   <ModulePlaceholderPage title={label} />
                 )
