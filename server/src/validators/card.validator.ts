@@ -11,7 +11,10 @@ export type ListCardsQuery = z.infer<typeof listCardsQuerySchema>;
 const cardNameSchema = z.string().trim().min(1).max(100)
   .transform((value) => value.normalize("NFC"));
 
+const themeSchema = z.enum(["blue", "emerald", "purple", "rose", "red", "orange", "teal", "slate"]);
+
 export const createCardSchema = z.object({
+  visualTheme: themeSchema.default("blue"),
   linkedAccountId: z.string().trim().min(1).max(100),
   nickname: cardNameSchema,
   cardholderName: cardNameSchema,
@@ -36,6 +39,7 @@ export const setCardStatusSchema = z.object({
 }).strict();
 
 export const updateCardSchema = z.object({
+  visualTheme: themeSchema.optional(),
   nickname: cardNameSchema.optional(),
   cardholderName: cardNameSchema.optional(),
   expiryMonth: z.number().int().min(1).max(12).nullable().optional(),

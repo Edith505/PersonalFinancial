@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CardColorPicker, type CardColor } from "./CardColorPicker";
 import { createCard, fetchCardOptions, type CardOptions, type PaymentCard } from "./cards-api";
 
 interface Props {
@@ -20,6 +21,7 @@ export function CreateCardForm({ onCreated, onCancel }: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [linkedAccountId, setLinkedAccountId] = useState("");
   const [nickname, setNickname] = useState("");
+  const [visualTheme, setVisualTheme] = useState<CardColor>("blue");
   const [cardholderName, setCardholderName] = useState("");
   const [brand, setBrand] = useState<PaymentCard["brand"]>("VISA");
   const [type, setType] = useState<PaymentCard["type"]>("DEBIT");
@@ -86,7 +88,7 @@ export function CreateCardForm({ onCreated, onCancel }: Props) {
     try {
       const card = await createCard({
         linkedAccountId, nickname: cleanName, cardholderName: cleanHolder,
-        brand, type, last4, expiryMonth: month, expiryYear: year,
+        brand, type, last4, visualTheme, expiryMonth: month, expiryYear: year,
       });
       onCreated(card);
     } catch (cause) {
@@ -151,6 +153,7 @@ export function CreateCardForm({ onCreated, onCancel }: Props) {
               </label>
             </div>
           </div>
+          <CardColorPicker value={visualTheme} onChange={setVisualTheme} nickname={nickname} last4={last4} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={submitting || options.status !== "success" || accounts.length === 0}>{submitting ? "Création en cours…" : "Créer la carte"}</Button>

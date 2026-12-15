@@ -246,6 +246,18 @@ test("API des categories sur une base temporaire", async (t) => {
     }
     const accountId = await account("CHECKING", "10000"),
       savings = await account("SAVINGS", "2000");
+    await t.test("couleur de carte enregistrée, modifiable et validée", async () => {
+      const data = { linkedAccountId: accountId, nickname: "Quotidienne", cardholderName: "Test",
+        brand: "VISA", type: "DEBIT", last4: "0042" };
+      await call("cards", { ...data, visualTheme: "unknown" }, 400);
+      const { item } = await call("cards", { ...data, visualTheme: "emerald" }, 201);
+      assert.equal(item.visualTheme, "emerald");
+      await call("cards/" + item.id, { visualTheme: "purple" }, 200, "PATCH");
+      await call("cards/" + item.id, { visualTheme: "unknown" }, 400, "PATCH");
+      assert.equal((await call("cards")).items[0].visualTheme, "purple");
+      assert.equal((await call("cards", { ...data, last4: "1234" }, 201)).item.visualTheme, "blue");
+    });
+
     const credit = await account("CREDIT", "-500"),
       foreign = await account("CASH", "0", "MGA");
     const balance = async (id) =>

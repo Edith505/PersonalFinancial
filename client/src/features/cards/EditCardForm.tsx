@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CardColorPicker, getCardTheme, type CardColor } from "./CardColorPicker";
 import { updateCard, type PaymentCard, type UpdateCardInput } from "./cards-api";
 
 interface Props {
@@ -13,6 +14,7 @@ const fieldClass = "mt-1 w-full rounded-lg border border-input bg-background px-
 export function EditCardForm({ card, onUpdated, onCancel }: Props) {
   const titleId = useId();
   const [nickname, setNickname] = useState(card.nickname);
+  const [visualTheme, setVisualTheme] = useState<CardColor>(getCardTheme(card.visualTheme)[0]);
   const [cardholderName, setCardholderName] = useState(card.cardholderName);
   const [expiryMonth, setExpiryMonth] = useState(card.expiryMonth === null ? "" : String(card.expiryMonth));
   const [expiryYear, setExpiryYear] = useState(card.expiryYear === null ? "" : String(card.expiryYear));
@@ -43,6 +45,7 @@ export function EditCardForm({ card, onUpdated, onCancel }: Props) {
     }
     const input: UpdateCardInput = {};
     if (name !== card.nickname) input.nickname = name;
+    if (visualTheme !== getCardTheme(card.visualTheme)[0]) input.visualTheme = visualTheme;
     if (holder !== card.cardholderName) input.cardholderName = holder;
     if (month !== card.expiryMonth || year !== card.expiryYear) {
       input.expiryMonth = month;
@@ -87,6 +90,7 @@ export function EditCardForm({ card, onUpdated, onCancel }: Props) {
             <input type="text" inputMode="numeric" pattern="20[0-9]{2}" maxLength={4} placeholder="AAAA" value={expiryYear} onChange={(event) => setExpiryYear(event.target.value)} className={fieldClass} />
           </label>
         </div>
+        <CardColorPicker value={visualTheme} onChange={setVisualTheme} nickname={nickname} last4={card.last4} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={submitting}>{submitting ? "Enregistrement…" : "Enregistrer"}</Button>

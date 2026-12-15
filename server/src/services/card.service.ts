@@ -6,6 +6,7 @@ import { AppError } from "../utils/AppError.js";
 const cardSelect = {
   id: true,
   nickname: true,
+  visualTheme: true,
   cardholderName: true,
   brand: true,
   type: true,
@@ -93,6 +94,7 @@ export async function createCard(userId: string, input: CreateCardInput) {
         userId,
         linkedAccountId: account.id,
         nickname: input.nickname,
+        visualTheme: input.visualTheme,
         cardholderName: input.cardholderName,
         brand: input.brand,
         type: input.type,
@@ -173,11 +175,12 @@ export async function updateCard(userId: string, cardId: string, input: UpdateCa
     }
     const data = {
       nickname: input.nickname ?? card.nickname,
+      visualTheme: input.visualTheme ?? card.visualTheme,
       cardholderName: input.cardholderName ?? card.cardholderName,
       expiryMonth: input.expiryMonth === undefined ? card.expiryMonth : input.expiryMonth,
       expiryYear: input.expiryYear === undefined ? card.expiryYear : input.expiryYear,
     };
-    if (data.nickname === card.nickname && data.cardholderName === card.cardholderName &&
+    if (data.visualTheme === card.visualTheme && data.nickname === card.nickname && data.cardholderName === card.cardholderName &&
         data.expiryMonth === card.expiryMonth && data.expiryYear === card.expiryYear) {
       return card;
     }

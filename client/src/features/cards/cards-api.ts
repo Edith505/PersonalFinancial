@@ -1,6 +1,7 @@
 export type CardFilter = "ALL" | "ACTIVE" | "INACTIVE";
 
 export interface PaymentCard {
+  visualTheme: string | null;
   id: string;
   nickname: string;
   cardholderName: string;
@@ -34,6 +35,7 @@ export interface CardOptions {
 }
 
 export interface CreateCardInput {
+  visualTheme: string;
   linkedAccountId: string;
   nickname: string;
   cardholderName: string;
@@ -45,6 +47,7 @@ export interface CreateCardInput {
 }
 
 export interface UpdateCardInput {
+  visualTheme?: string;
   nickname?: string;
   cardholderName?: string;
   expiryMonth?: number | null;

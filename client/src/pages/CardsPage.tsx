@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CreditCard } from "lucide-react";
+import { getCardTheme } from "@/features/cards/CardColorPicker";
 import {CardSummary} from "./CardSummary";
 import {useData} from "@/lib/api";
 import type {Plan} from "./PlanningPage";
@@ -36,14 +37,14 @@ function CardDetails({ card, onUpdated,plan }: {plan:ReturnType<typeof useData<P
 
   return (
     <article className="overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm">
-      <div className="bg-gradient-to-br from-blue-950 to-blue-700 p-6 text-white">
+      <div className={`bg-linear-to-br ${getCardTheme(card.visualTheme)[2]} p-6 text-white`}>
         <div className="flex items-start justify-between gap-3">
           <CreditCard aria-hidden="true" className="size-7 shrink-0" />
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">{card.isActive ? "Active" : "Inactive"}</span>
         </div>
         <h2 className="mt-5 break-words text-lg font-semibold">{card.nickname}</h2>
         <p aria-label={`Carte se terminant par ${card.last4}`} className="mt-5 font-mono text-xl tracking-widest">•••• {card.last4}</p>
-        <p className="mt-4 text-sm text-blue-100">{brands[card.brand]} · {types[card.type]}</p>
+        <p className="mt-4 text-sm text-white/90">{brands[card.brand]} · {types[card.type]}</p>
       </div>
       <dl className="space-y-4 p-6 text-sm">
         <div><dt className="text-muted-foreground">Titulaire</dt><dd className="mt-1 break-words font-medium">{card.cardholderName}</dd></div>
