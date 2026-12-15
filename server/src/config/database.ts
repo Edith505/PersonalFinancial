@@ -12,7 +12,7 @@ const databasePath = fileURLToPath(
 
 if (!existsSync(databasePath)) {
   throw new Error(
-    "Base de démonstration introuvable. Appliquez les migrations.",
+    "Base locale introuvable. Appliquez les migrations.",
   );
 }
 

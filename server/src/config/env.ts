@@ -7,7 +7,7 @@ const envSchema = z.object({
   FRONTEND_ORIGIN: z
     .literal("http://127.0.0.1:5173")
     .default("http://127.0.0.1:5173"),
-    DATABASE_URL: z.literal("file:./prisma/demo.db"),
+  DATABASE_URL: z.enum(["file:./prisma/demo.db", "file:./prisma/personal.db"]),
 });
 
 const result = envSchema.safeParse(process.env);

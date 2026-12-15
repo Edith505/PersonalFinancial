@@ -56,6 +56,13 @@ app.use(
   }),
 );
 
+app.use((request, _response, next) => {
+  if (!/^(127\.0\.0\.1|localhost)(:\d{1,5})?$/i.test(request.headers.host ?? "")) {
+    return next(new AppError(403, "HOST_NOT_ALLOWED", "Hôte local requis."));
+  }
+  next();
+});
+
 app.use(express.json({ limit: "32kb" }));
 
 app.use("/api", (_request, response, next) => {

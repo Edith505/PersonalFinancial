@@ -6,6 +6,7 @@
   },
   "include": [
     "prisma/seed.ts",
+    "prisma/personal.ts",
     "prisma.config.ts",
     "src/**/*.ts"
   ],

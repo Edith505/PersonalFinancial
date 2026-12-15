@@ -13,7 +13,7 @@ export async function getCurrentUserId(): Promise<string> {
     throw new AppError(
       503,
       "DEMO_USER_NOT_READY",
-      "L’utilisateur de démonstration n’est pas initialisé.",
+      "L’utilisateur local n’est pas initialisé.",
     );
   }
 
