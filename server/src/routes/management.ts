@@ -15,6 +15,17 @@ export function parse<T>(schema:z.ZodType<T>,value:unknown):T {
 export function check(ok:unknown,message:string):asserts ok {
  if(!ok) throw new AppError(409,"CONFLICT",message);
 }
+management.patch("/credit/:id",async(req,res)=>{
+ const userId=await getCurrentUserId(),key=parse(id,req.params.id);
+ const day=z.number().int().min(1).max(31).nullable();
+ const data=parse(z.strictObject({creditLimitMinor:z.string().regex(/^[1-9]\d{0,11}$/).transform(BigInt).nullable(),paymentDueDay:day,statementClosingDay:day}),req.body);
+ await prisma.$transaction(async tx=>{
+ check(await tx.financialAccount.findFirst({where:{userId,id:key,type:"CREDIT"}}),"Compte de crédit introuvable.");
+ await tx.financialAccount.update({where:{userId_id:{userId,id:key}},data});
+ await tx.auditLog.create({data:{userId,action:"UPDATE",entityType:"FINANCIAL_ACCOUNT",entityId:key}});
+ });
+ res.json({ok:true});
+});
 management.get("/settings",async(_,res)=>{
  const userId=await getCurrentUserId();
  const user=await prisma.user.findUniqueOrThrow({where:{id:userId},select:{displayName:true,email:true,setting:{select:{defaultCurrencyCode:true,defaultFinancialProfileId:true}}}});

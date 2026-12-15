@@ -27,7 +27,7 @@ export async function getDashboard(userId: string, query: DashboardQuery) {
 
     const accounts = await tx.financialAccount.findMany({
       // Les comptes inactifs restent inclus : leur désactivation n'efface pas leur solde.
-      where: { userId, currencyCode: currency.code },
+      where: { userId, currencyCode: currency.code,id:query.accountId,financialProfileId:query.financialProfileId },
       select: { id: true, type: true, openingBalanceMinor: true, openingBalanceDate: true },
     });
     const balances = await getAccountBalances(tx, userId, accounts, asOf);
@@ -49,7 +49,7 @@ export async function getDashboard(userId: string, query: DashboardQuery) {
         by: ["type"],
         where: {
           userId,
-          currencyCode: currency.code,
+          currencyCode: currency.code,accountId:query.accountId,financialProfileId:query.financialProfileId,
           status: "POSTED",
           type: { in: ["INCOME", "EXPENSE"] },
           transactionDate: { gte: start, lt: end, lte: asOf },
@@ -68,7 +68,7 @@ export async function getDashboard(userId: string, query: DashboardQuery) {
     const recent = await tx.transaction.findMany({
       where: {
         userId,
-        currencyCode: currency.code,
+        currencyCode: currency.code,accountId:query.accountId,financialProfileId:query.financialProfileId,
         status: "POSTED",
         type: { in: ["INCOME", "EXPENSE"] },
         transactionDate: { gte: start, lt: end, lte: asOf },

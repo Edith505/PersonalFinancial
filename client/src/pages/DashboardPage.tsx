@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CreditCard, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
+import {TransactionScopeFilters} from "@/features/transactions/TransactionScopeFilters";
+import {Overview} from "./Overview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchDashboard, type DashboardData } from "@/features/dashboard/dashboard-api";
@@ -30,6 +32,7 @@ function Metric({ title, amount, description, icon: Icon }: { title: string; amo
 export function DashboardPage() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [currencyCode, setCurrencyCode] = useState("");
+  const [account,selectAccount]=useState(""),[profile,selectProfile]=useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
@@ -38,7 +41,7 @@ export function DashboardPage() {
     setState({ status: "loading" });
     async function load() {
       try {
-        const data = await fetchDashboard(month, currencyCode, controller.signal);
+        const data = await fetchDashboard(month, currencyCode, controller.signal,account,profile);
         if (!controller.signal.aborted) setState({ status: "success", data });
       } catch (cause) {
         if (!controller.signal.aborted) setState({ status: "error", message: cause instanceof Error ? cause.message : "Impossible de charger le tableau de bord." });
@@ -46,7 +49,7 @@ export function DashboardPage() {
     }
     void load();
     return () => controller.abort();
-  }, [month, currencyCode, refreshKey]);
+  }, [month, currencyCode, refreshKey,account,profile]);
 
   function reload() {
     setState({ status: "loading" });
@@ -86,6 +89,8 @@ export function DashboardPage() {
       <Button type="button" variant="outline" onClick={reload} className="mt-4">Réessayer</Button>
     </div>}
 
+    <TransactionScopeFilters accountId={account} profileId={profile} onChange={(a,p)=>{selectAccount(a);selectProfile(p)}}/>
+    {profile&&<p>Les soldes concernent les comptes du profil. Les revenus et dépenses suivent le profil de la transaction.</p>}
     {data && <>
       <p role="status" className="text-sm text-muted-foreground">Activité de {monthFormatter.format(new Date(data.period.start))}. Dates regroupées en UTC. Montants en {data.currency.code}, sans conversion entre devises.</p>
       <Card className="rounded-3xl border-blue-800 bg-blue-950 text-white">
@@ -102,6 +107,7 @@ export function DashboardPage() {
         <Metric title="Épargne actuelle" amount={money(data.balances.savingsMinor)} description="Somme des soldes des comptes d’épargne." icon={PiggyBank} />
         <Metric title="Solde dû actuel : crédit" amount={money(data.balances.creditOutstandingMinor)} description="Somme des montants dus sur les comptes de crédit." icon={CreditCard} />
       </div>
+      <Overview key={data.asOf} data={data} account={account} profile={profile}/>
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <DashboardCashFlow months={data.cashFlow} currency={data.currency} />
         <Card className="min-w-0 rounded-2xl">

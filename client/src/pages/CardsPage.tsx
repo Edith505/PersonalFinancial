@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CreditCard } from "lucide-react";
+import {CardSummary} from "./CardSummary";
+import {useData} from "@/lib/api";
+import type {Plan} from "./PlanningPage";
 import { Button } from "@/components/ui/button";
 import { CreateCardForm } from "@/features/cards/CreateCardForm";
 import { CardStatusControl } from "@/features/cards/CardStatusControl";
@@ -24,7 +27,7 @@ const types: Record<PaymentCard["type"], string> = {
   CREDIT: "Crédit", DEBIT: "Débit", PREPAID: "Prépayée", OTHER: "Autre type",
 };
 
-function CardDetails({ card, onUpdated }: { card: PaymentCard; onUpdated: (card: PaymentCard, action: "edit" | "status") => void }) {
+function CardDetails({ card, onUpdated,plan }: {plan:ReturnType<typeof useData<Plan>>; card: PaymentCard; onUpdated: (card: PaymentCard, action: "edit" | "status") => void }) {
   const [editing, setEditing] = useState(false);
   const [confirmingStatus, setConfirmingStatus] = useState(false);
   const expiry = card.expiryMonth !== null && card.expiryYear !== null
@@ -48,6 +51,7 @@ function CardDetails({ card, onUpdated }: { card: PaymentCard; onUpdated: (card:
         <div><dt className="text-muted-foreground">Compte associé</dt><dd className="mt-1 break-words font-medium">{card.linkedAccount.name} ({card.linkedAccount.currencyCode}){!card.linkedAccount.isActive && " · Compte inactif"}</dd></div>
         <div><dt className="text-muted-foreground">Profil du compte</dt><dd className="mt-1 break-words font-medium">{card.linkedAccount.financialProfile.name}</dd></div>
       </dl>
+      <CardSummary card={card} plan={plan}/>
       {editing ? (
         <EditCardForm card={card} onCancel={() => setEditing(false)} onUpdated={(updated) => {
           setEditing(false);
@@ -67,6 +71,7 @@ function CardDetails({ card, onUpdated }: { card: PaymentCard; onUpdated: (card:
 }
 
 export function CardsPage() {
+  const plan=useData<Plan>("planning");
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<CardFilter>("ALL");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -92,6 +97,7 @@ export function CardsPage() {
   }, [page, filter, refreshKey]);
 
   function reload() {
+    plan.reload();
     setState({ status: "loading" });
     setRefreshKey((value) => value + 1);
   }
@@ -150,7 +156,7 @@ export function CardsPage() {
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {state.data.items.map((card) => <CardDetails key={card.id} card={card} onUpdated={(updated, action) => {
+              {state.data.items.map((card) => <CardDetails plan={plan} key={card.id} card={card} onUpdated={(updated, action) => {
                 setSuccess(action === "edit"
                   ? `Les informations de la carte « ${updated.nickname} » ont été modifiées.`
                   : `La carte « ${updated.nickname} » a été ${updated.isActive ? "réactivée" : "désactivée"}.`);

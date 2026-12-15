@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const dashboardQuerySchema = z.object({
+  accountId:z.string().min(1).max(100).optional(),financialProfileId:z.string().min(1).max(100).optional(),
   currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
   month: z.string()
     .regex(/^(20\d{2})-(0[1-9]|1[0-2])$/)

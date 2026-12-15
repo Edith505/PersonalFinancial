@@ -13,8 +13,10 @@ export interface DashboardData {
   }>;
 }
 
-export async function fetchDashboard(month: string, currencyCode: string, signal: AbortSignal): Promise<DashboardData> {
+export async function fetchDashboard(month: string, currencyCode: string, signal: AbortSignal,accountId:string,profile:string): Promise<DashboardData> {
   const query = new URLSearchParams({ month });
+  if(accountId)query.set("accountId",accountId);
+  if(profile)query.set("financialProfileId",profile);
   if (currencyCode) query.set("currencyCode", currencyCode);
   const response = await fetch(`/api/dashboard?${query}`, {
     signal, cache: "no-store", headers: { Accept: "application/json" },
