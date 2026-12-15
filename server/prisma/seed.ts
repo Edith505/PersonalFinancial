@@ -35,6 +35,7 @@ const secondaryProfileId = demoId(11);
 
 async function main() {
   await prisma.$transaction(async (tx) => {
+    const fresh = (await tx.user.count()) === 0;
     const otherUser = await tx.user.findFirst({
       where: {
         id: { not: userId },
@@ -145,6 +146,93 @@ async function main() {
       },
     });
 
+    if (fresh) {
+      const now = new Date();
+      const day = now.toISOString().slice(0, 10);
+      const scope = {
+        userId,
+        financialProfileId: primaryProfileId,
+        currencyCode: "CAD",
+      };
+      const project = await tx.project.create({
+        data: {
+          ...scope,
+          name: "Escapade au Québec",
+          startDate: day,
+          budgetAmountMinor: 120000n,
+          status: "ACTIVE",
+        },
+      });
+      const goal = await tx.financialGoal.create({
+        data: {
+          ...scope,
+          name: "Fonds de sécurité",
+          type: "EMERGENCY_FUND",
+          targetAmountMinor: 600000n,
+        },
+      });
+      await tx.goalContribution.create({
+        data: {
+          userId,
+          financialGoalId: goal.id,
+          accountId: demoId(21),
+          currencyCode: "CAD",
+          amountMinor: 235000n,
+          contributionDate: now,
+        },
+      });
+      if (now >= new Date("2026-11-01T00:00:00.000Z")) {
+        for (const [name, description, amountMinor, account] of [
+          ["Salaire", "Paie mensuelle", 325000n, 20],
+          ["Alimentation", "Marché du quartier", 12975n, 20],
+          ["Transport", "Billets de train", 18500n, 23],
+          ["Logement", "Loyer", 115000n, 20],
+        ] as const) {
+          const type = name === "Salaire" ? "INCOME" : "EXPENSE";
+          const category = await tx.category.create({
+            data: { userId, name, type },
+          });
+          await tx.transaction.create({
+            data: {
+              ...scope,
+              accountId: demoId(account),
+              type,
+              categoryId: category.id,
+              description,
+              amountMinor,
+              transactionDate: now,
+              postedAt: now,
+              status: "POSTED",
+              ...(account === 23
+                ? { paymentCardId: demoId(30), projectId: project.id }
+                : {}),
+            },
+          });
+          if (name === "Logement") {
+            const next = new Date(
+              Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+            )
+              .toISOString()
+              .slice(0, 10);
+            await tx.scheduledTransaction.create({
+              data: {
+                ...scope,
+                accountId: demoId(account),
+                categoryId: category.id,
+                type,
+                description,
+                amountMinor,
+                frequency: "MONTHLY",
+                startDate: next,
+                nextDueDate: next,
+                timeZone: "UTC",
+              },
+            });
+          }
+        }
+      }
+    }
+
     await tx.setting.upsert({
       where: { userId },
       update: {},
@@ -176,9 +264,7 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.error(
-    error instanceof Error ? error.message : "Échec du seed.",
-  );
+  console.error(error instanceof Error ? error.message : "Échec du seed.");
   process.exitCode = 1;
 } finally {
   await prisma.$disconnect();
