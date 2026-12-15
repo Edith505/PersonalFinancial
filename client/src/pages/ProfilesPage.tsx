@@ -1,5 +1,5 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
-import { Users } from "lucide-react";
 import { EditInfo } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { CreateProfileForm } from "@/features/profiles/CreateProfileForm";
@@ -54,7 +54,7 @@ export function ProfilesPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-muted-foreground">Votre espace financier</p>
-          <h1 id="profiles-title" className="mt-1 text-3xl font-semibold tracking-tight">Profils financiers</h1>
+          <h1 id="profiles-title" className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"><ModuleIcon path="/profiles" className="size-7 print:hidden" />Profils financiers</h1>
           <p className="mt-2 text-muted-foreground">Organisez vos comptes, vos transactions et vos budgets par profil.</p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -91,7 +91,7 @@ export function ProfilesPage() {
         </div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {state.data.items.map((profile) => <article key={profile.id} className="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><Users aria-hidden="true" className="size-5" /></div>
+              <div className="flex size-11 items-center justify-center rounded-xl bg-violet-50 dark:bg-violet-400/10"><ModuleIcon path="/profiles" /></div>
               <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{profile.isActive ? "Actif" : "Inactif"}</span>
             </div>
             <h2 className="mt-4 break-words text-lg font-semibold">{profile.name}</h2>

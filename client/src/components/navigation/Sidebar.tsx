@@ -8,7 +8,7 @@ type SidebarProps = {
 export function Sidebar({ onNavigate }: SidebarProps) {
   return (
     <nav aria-label="Navigation principale" className="space-y-1">
-      {navigationItems.map(({ path, label, icon: Icon }) => (
+      {navigationItems.map(({ path, label, icon: Icon, color }) => (
         <NavLink
           key={path}
           to={path}
@@ -25,7 +25,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             ].join(" ")
           }
         >
-          <Icon aria-hidden="true" className="size-5 shrink-0" />
+          <Icon aria-hidden="true" className={`size-5 shrink-0 ${color}`} />
           <span>{label}</span>
         </NavLink>
       ))}

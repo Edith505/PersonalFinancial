@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export function TransfersPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-muted-foreground">Votre espace financier</p>
-          <h1 id="transfers-title" className="mt-1 text-3xl font-semibold tracking-tight">Virements</h1>
+          <h1 id="transfers-title" className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"><ModuleIcon path="/transfers" className="size-7 print:hidden" />Virements</h1>
           <p className="mt-2 text-muted-foreground">Suivez les mouvements entre vos comptes.</p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -91,7 +92,7 @@ export function TransfersPage() {
                   <p className="break-words font-medium">{transfer.sourceAccount.name}</p>
                   <p className={`mt-2 break-words text-lg font-semibold tabular-nums ${transfer.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}>-{formatMoney(transfer.sourceAmountMinor, transfer.sourceMinorUnit, transfer.sourceCurrencyCode)}</p>
                 </div>
-                <ArrowRight aria-hidden="true" className="hidden size-5 text-muted-foreground sm:block" />
+                <ModuleIcon path="/transfers" icon={ArrowRight} className="hidden size-5 sm:block" />
                 <div className="min-w-0 rounded-xl bg-muted/40 p-4">
                   <p className="text-sm text-muted-foreground">Compte destinataire</p>
                   <p className="break-words font-medium">{transfer.destinationAccount.name}</p>

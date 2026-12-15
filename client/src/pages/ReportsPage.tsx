@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useState } from "react";
 import {
   BarChart,
@@ -151,7 +152,7 @@ export function ReportsPage({
   }));
   return (
     <section className="space-y-5 report">
-      <h1 className="text-3xl font-semibold">
+      <h1 className="flex items-center gap-3 text-3xl font-semibold"><ModuleIcon path={path} className="size-7 print:hidden" />
         {path === "/income"
           ? "Revenus"
           : path === "/analytics"

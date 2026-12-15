@@ -1,3 +1,5 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -73,7 +75,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-muted-foreground">Votre espace financier</p>
-          <h1 id="transactions-title" className="mt-1 text-3xl font-semibold tracking-tight">{isCardView ? "Dépenses de la carte" : "Transactions"}</h1>
+          <h1 id="transactions-title" className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"><ModuleIcon path="/transactions" className="size-7 print:hidden" />{isCardView ? "Dépenses de la carte" : "Transactions"}</h1>
           <p className="mt-2 text-muted-foreground">{isCardView ? "Retrouvez les dépenses associées à cette carte, y compris les dépenses annulées." : "Retrouvez vos revenus et vos dépenses, du plus récent au plus ancien."}</p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -143,7 +145,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
               <article>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="break-words text-lg font-semibold">{transaction.description}</h2>
+                    <h2 className="break-words text-lg font-semibold">{transaction.type !== "ADJUSTMENT" && <ModuleIcon path={transaction.type === "INCOME" ? "/income" : "/debts"} icon={transaction.type === "INCOME" ? ArrowDownLeft : ArrowUpRight} className="mr-2 inline-block size-5 align-text-bottom" />}{transaction.description}</h2>
                     <time dateTime={transaction.transactionDate} className="mt-1 block text-sm text-muted-foreground">{(month ? utcDateFormatter : dateFormatter).format(new Date(transaction.transactionDate))}{month && " UTC"}</time>
                   </div>
                   <p className={`text-xl font-semibold tabular-nums ${transaction.status === "CANCELLED" ? "text-muted-foreground line-through" : signedAmount < 0n ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>

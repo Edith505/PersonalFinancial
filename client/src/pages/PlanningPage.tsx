@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Action, api, box, useData } from "@/lib/api";
@@ -174,7 +175,7 @@ export function PlanningPage({ path }: { path: string }) {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{titles[path]}</h1>
+        <h1 className="flex items-center gap-3 text-3xl font-semibold"><ModuleIcon path={path} className="size-7 print:hidden" />{titles[path]}</h1>
         <button
           type="button"
           className="rounded-lg border bg-card px-4 py-2"

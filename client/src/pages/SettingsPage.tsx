@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { Link } from "react-router";
 import { Action, api, box, useData } from "@/lib/api";
 
@@ -15,7 +16,7 @@ export function SettingsPage() {
   if (!data) return loading;
   return (
     <section className="space-y-6 max-w-2xl">
-      <h1 className="text-3xl font-semibold">Paramètres</h1>
+      <h1 className="flex items-center gap-3 text-3xl font-semibold"><ModuleIcon path="/settings" className="size-7 print:hidden" />Paramètres</h1>
       <div className={box}>
         <Action
           done={() => location.reload()}
@@ -73,10 +74,10 @@ export function SettingsPage() {
       </div>
       <p>Pour changer de thème, utilisez le bouton en haut de la page.</p>
       <nav className="flex flex-wrap gap-4 underline">
-        <Link to="/profiles">Profils</Link>
-        <Link to="/categories">Catégories</Link>
-        <Link to="/accounts">Comptes</Link>
-        <Link to="/cards">Cartes</Link>
+        <Link to="/profiles"><ModuleIcon path="/profiles" className="mr-2 inline-block size-4 align-text-bottom" />Profils</Link>
+        <Link to="/categories"><ModuleIcon path="/categories" className="mr-2 inline-block size-4 align-text-bottom" />Catégories</Link>
+        <Link to="/accounts"><ModuleIcon path="/accounts" className="mr-2 inline-block size-4 align-text-bottom" />Comptes</Link>
+        <Link to="/cards"><ModuleIcon path="/cards" className="mr-2 inline-block size-4 align-text-bottom" />Cartes</Link>
       </nav>
     </section>
   );

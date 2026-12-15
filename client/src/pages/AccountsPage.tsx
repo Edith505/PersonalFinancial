@@ -1,5 +1,5 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
-import { Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   fetchAccounts,
@@ -89,8 +89,8 @@ export function AccountsPage() {
 
           <h1
             id="accounts-title"
-            className="mt-1 text-3xl font-semibold tracking-tight"
-          >
+            className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"
+          ><ModuleIcon path="/accounts" className="size-7 print:hidden" />
             Comptes
           </h1>
 
@@ -207,8 +207,8 @@ export function AccountsPage() {
                   className="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      <Wallet aria-hidden="true" className="size-5" />
+                    <div className="flex size-11 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-400/10">
+                      <ModuleIcon path="/accounts" />
                     </div>
 
                     <span

@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { Link } from "react-router";
 import type { DashboardData } from "@/features/dashboard/dashboard-api";
 import { useData, box } from "@/lib/api";
@@ -58,7 +59,7 @@ export function Overview({
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <article className={box}>
-        <h2>Liquidités hors réserves</h2>
+        <h2><ModuleIcon path="/accounts" className="mr-2 inline-block size-5 align-text-bottom" />Liquidités hors réserves</h2>
         <strong className="text-2xl">{money(liquid)}</strong>
         <p>Crédits et dettes à rembourser · {money(debt)}</p>
         {prev > 0n && (
@@ -73,7 +74,7 @@ export function Overview({
       </article>
       <article className={box}>
         <h2>
-          <Link to="/schedule">Prochaines échéances</Link>
+          <Link to="/schedule"><ModuleIcon path="/schedule" className="mr-2 inline-block size-5 align-text-bottom" />Prochaines échéances</Link>
         </h2>
         {due.slice(0, 5).map((s) => (
           <p key={s.id}>
@@ -86,7 +87,7 @@ export function Overview({
         <>
           <article className={box}>
             <h2>
-              <Link to="/budgets">Budgets du mois</Link>
+              <Link to="/budgets"><ModuleIcon path="/budgets" className="mr-2 inline-block size-5 align-text-bottom" />Budgets du mois</Link>
             </h2>
             {budgets.data
               ? budgets.data.items.length
@@ -100,8 +101,8 @@ export function Overview({
           </article>
           <article className={box}>
             <h2>
-              <Link to="/goals">Objectifs</Link> et{" "}
-              <Link to="/projects">projets</Link>
+              <Link to="/goals"><ModuleIcon path="/goals" className="mr-2 inline-block size-5 align-text-bottom" />Objectifs</Link> et{" "}
+              <Link to="/projects"><ModuleIcon path="/projects" className="mr-2 inline-block size-5 align-text-bottom" />projets</Link>
             </h2>
             {plan.data.goals
               .filter(match)

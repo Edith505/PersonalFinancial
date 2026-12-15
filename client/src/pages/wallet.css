@@ -228,15 +228,6 @@
   font-weight: 500;
   border: 1px solid var(--border);
 }
-.wallet-action svg {
-  color: #7564e5;
-}
-.wallet-action:nth-child(2) svg {
-  color: #f07558;
-}
-.wallet-action:nth-child(3) svg {
-  color: #15a18c;
-}
 .wallet-action:hover {
   border-color: #9180ea;
 }

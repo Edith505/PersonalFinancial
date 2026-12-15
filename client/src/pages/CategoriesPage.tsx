@@ -1,5 +1,5 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
-import { Tags } from "lucide-react";
 import { EditInfo } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { CreateCategoryForm } from "@/features/categories/CreateCategoryForm";
@@ -60,7 +60,7 @@ export function CategoriesPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-muted-foreground">Votre espace financier</p>
-          <h1 id="categories-title" className="mt-1 text-3xl font-semibold tracking-tight">Catégories</h1>
+          <h1 id="categories-title" className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"><ModuleIcon path="/categories" className="size-7 print:hidden" />Catégories</h1>
           <p className="mt-2 text-muted-foreground">Organisez vos revenus et vos dépenses.</p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -118,7 +118,7 @@ export function CategoriesPage() {
               {state.data.items.map((category) => (
                 <article key={category.id} className="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><Tags aria-hidden="true" className="size-5" /></div>
+                    <div className="flex size-11 items-center justify-center rounded-xl bg-violet-50 dark:bg-violet-400/10"><ModuleIcon path="/categories" /></div>
                     <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{category.isActive ? "Active" : "Inactive"}</span>
                   </div>
                   <h2 className="mt-4 break-words text-lg font-semibold">{category.name}</h2>

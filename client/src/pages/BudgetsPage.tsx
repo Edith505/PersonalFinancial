@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
@@ -16,7 +17,7 @@ function BudgetCard({ budget, onUpdated, onCopied }: { budget: Budget; onUpdated
   const remaining = BigInt(budget.totals.remainingMinor);
   return <article className="min-w-0 space-y-5 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="break-words text-xl font-semibold">{budget.name}</h2>
+      <div><h2 className="break-words text-xl font-semibold"><ModuleIcon path="/budgets" className="mr-2 inline-block size-5 align-text-bottom" />{budget.name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{budget.financialProfile?.name ?? "Tous les profils"} · {budget.currencyCode} · {monthFormatter.format(new Date(`${budget.period.startDate}T00:00:00Z`))} (UTC)</p>
       </div>
       <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{budget.isActive ? "Actif" : "Inactif"}</span>
@@ -82,7 +83,7 @@ export function BudgetsPage() {
 
   return <section aria-labelledby="budgets-title" className="space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-sm font-medium text-muted-foreground">Votre espace financier</p><h1 id="budgets-title" className="mt-1 text-3xl font-semibold tracking-tight">Budgets</h1><p className="mt-2 text-muted-foreground">Suivez vos dépenses par catégorie, par mois et par devise.</p></div>
+      <div><p className="text-sm font-medium text-muted-foreground">Votre espace financier</p><h1 id="budgets-title" className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"><ModuleIcon path="/budgets" className="size-7 print:hidden" />Budgets</h1><p className="mt-2 text-muted-foreground">Suivez vos dépenses par catégorie, par mois et par devise.</p></div>
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="outline" onClick={reload} disabled={state.status === "loading"}>Actualiser</Button>
         <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-budget-panel" : undefined} onClick={() => { setSuccess(""); setShowForm(true); }}>Nouveau budget</Button>

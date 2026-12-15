@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CreditCard, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
@@ -19,11 +20,11 @@ const dateFormatter = new Intl.DateTimeFormat("fr-CA", { dateStyle: "medium", ti
 const linkClass = "inline-block rounded text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4";
 const fieldClass = "ml-2 rounded-lg border border-input bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-function Metric({ title, amount, description, icon: Icon }: { title: string; amount: string; description: string; icon: LucideIcon }) {
+function Metric({ title, amount, description, icon: Icon, modulePath }: { title: string; amount: string; description: string; icon: LucideIcon; modulePath: string }) {
   return <Card className="min-w-0 rounded-2xl shadow-sm">
     <CardHeader className="flex flex-row items-center justify-between gap-3">
       <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><Icon aria-hidden="true" className="size-5" /></span>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/60"><ModuleIcon path={modulePath} icon={Icon} /></span>
     </CardHeader>
     <CardContent><p className="break-words text-2xl font-semibold tabular-nums">{amount}</p><p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p></CardContent>
   </Card>;
@@ -62,7 +63,7 @@ export function DashboardPage() {
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Votre vue d’ensemble</p>
-        <h1 id="dashboard-title" className="mt-2 text-3xl font-semibold tracking-tight">Tableau de bord</h1>
+        <h1 id="dashboard-title" className="flex items-center gap-3 mt-2 text-3xl font-semibold tracking-tight"><ModuleIcon path="/" className="size-7 print:hidden" />Tableau de bord</h1>
         <p className="mt-2 text-sm text-muted-foreground">Vos comptes et opérations enregistrés.</p>
       </div>
       <Button type="button" variant="outline" disabled={state.status === "loading"} onClick={reload}>Actualiser</Button>
@@ -102,10 +103,10 @@ export function DashboardPage() {
         </CardContent>
       </Card>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric title="Revenus du mois sélectionné" amount={money(data.activity.incomeMinor)} description="Revenus comptabilisés, hors opérations annulées." icon={ArrowDownLeft} />
-        <Metric title="Dépenses du mois sélectionné" amount={money(data.activity.expensesMinor)} description="Dépenses comptabilisées, hors opérations annulées." icon={ArrowUpRight} />
-        <Metric title="Épargne actuelle" amount={money(data.balances.savingsMinor)} description="Somme des soldes des comptes d’épargne." icon={PiggyBank} />
-        <Metric title="Solde dû actuel : crédit" amount={money(data.balances.creditOutstandingMinor)} description="Somme des montants dus sur les comptes de crédit." icon={CreditCard} />
+        <Metric title="Revenus du mois sélectionné" amount={money(data.activity.incomeMinor)} description="Revenus comptabilisés, hors opérations annulées." modulePath="/income" icon={ArrowDownLeft} />
+        <Metric title="Dépenses du mois sélectionné" amount={money(data.activity.expensesMinor)} description="Dépenses comptabilisées, hors opérations annulées." modulePath="/debts" icon={ArrowUpRight} />
+        <Metric title="Épargne actuelle" amount={money(data.balances.savingsMinor)} description="Somme des soldes des comptes d’épargne." modulePath="/savings" icon={PiggyBank} />
+        <Metric title="Solde dû actuel : crédit" amount={money(data.balances.creditOutstandingMinor)} description="Somme des montants dus sur les comptes de crédit." modulePath="/cards" icon={CreditCard} />
       </div>
       <Overview key={data.asOf} data={data} account={account} profile={profile}/>
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -128,7 +129,7 @@ export function DashboardPage() {
         </Card>
       </div>
       <Card className="rounded-2xl">
-        <CardHeader><CardTitle className="flex items-center gap-2"><Wallet aria-hidden="true" className="size-5" />Comprendre les indicateurs</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><ModuleIcon path="/accounts" icon={Wallet} />Comprendre les indicateurs</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm leading-7 text-muted-foreground">
           <p>Le mois sélectionné concerne les revenus, les dépenses et les transactions récentes. Les soldes restent ceux d’aujourd’hui. Les comptes inactifs sont inclus pour conserver une vue complète des montants enregistrés.</p>
           <p>Le solde net inclut l’épargne et les dettes représentées par des soldes négatifs. Il ne correspond pas nécessairement à l’argent disponible pour dépenser.</p>

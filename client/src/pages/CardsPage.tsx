@@ -1,3 +1,4 @@
+import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -9,7 +10,6 @@ import {
   ReceiptText,
   CalendarDays,
   ArrowLeftRight,
-  Wallet,
   ChartPie,
 } from "lucide-react";
 import { useRef } from "react";
@@ -169,7 +169,7 @@ function WalletActivity({ card }: { card: PaymentCard }) {
           ] as const
         ).map(([Icon, title, url]) => (
           <Link key={String(url)} to={String(url)} className="wallet-action">
-            <Icon aria-hidden="true" size={22} />
+            <ModuleIcon path={url} icon={Icon} className="size-[22px]" />
             {String(title)}
           </Link>
         ))}
@@ -310,7 +310,7 @@ export function CardsPage() {
             id="cards-title"
             className="flex items-center gap-3 text-3xl font-semibold tracking-tight"
           >
-            <Wallet />
+            <ModuleIcon path="/cards" className="size-6" />
             Mes cartes
           </h1>
           <div className="flex gap-2">
