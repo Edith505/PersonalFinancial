@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+/server/.categories-test-*/
 
 .env
 .env.*
