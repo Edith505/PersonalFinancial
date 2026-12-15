@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
+import { EditInfo } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { CreateProfileForm } from "@/features/profiles/CreateProfileForm";
 import { fetchProfiles, type ProfileFilter, type ProfilesResponse } from "@/features/profiles/profiles-api";
@@ -95,6 +96,7 @@ export function ProfilesPage() {
             </div>
             <h2 className="mt-4 break-words text-lg font-semibold">{profile.name}</h2>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{profile.description ?? "Aucune description"}</p>
+            <EditInfo kind="profiles" item={profile} done={reload}/>
           </article>)}
         </div>}
         <nav aria-label="Pagination des profils" className="flex flex-wrap items-center justify-between gap-4">

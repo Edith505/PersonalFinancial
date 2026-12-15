@@ -10,6 +10,7 @@ import { TransfersPage } from "@/pages/TransfersPage";
 import { BudgetsPage } from "@/pages/BudgetsPage";
 import { CardsPage } from "@/pages/CardsPage";
 import { ProfilesPage } from "@/pages/ProfilesPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 
 export default function App() {
   return (
@@ -37,6 +38,8 @@ export default function App() {
                   <CardsPage />
                 ) : path === "/profiles" ? (
                   <ProfilesPage />
+                ) : path === "/settings" ? (
+                  <SettingsPage />
                 ) : (
                   <ModulePlaceholderPage title={label} />
                 )

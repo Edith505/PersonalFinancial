@@ -1,4 +1,5 @@
 import { Menu, X } from "lucide-react";
+import {useData} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { UserProfileBlock } from "@/components/profile/UserProfileBlock";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -9,6 +10,7 @@ type TopbarProps = {
 };
 
 export function Topbar({ menuOpen, onToggleMenu }: TopbarProps) {
+  const {data}=useData<{displayName:string}>("settings");
   return (
     <header className="border-b border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 sm:px-8">
       <div className="flex items-center justify-between gap-3">
@@ -31,8 +33,8 @@ export function Topbar({ menuOpen, onToggleMenu }: TopbarProps) {
           </Button>
 
           <UserProfileBlock
-            displayName="Alex Morgan"
-            subtitle="Profil de démonstration"
+            displayName={data?.displayName??"Mon profil"}
+            subtitle="Finances personnelles"
           />
         </div>
 

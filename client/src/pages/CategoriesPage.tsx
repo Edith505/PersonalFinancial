@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Tags } from "lucide-react";
+import { EditInfo } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { CreateCategoryForm } from "@/features/categories/CreateCategoryForm";
 import {
@@ -122,6 +123,7 @@ export function CategoriesPage() {
                   </div>
                   <h2 className="mt-4 break-words text-lg font-semibold">{category.name}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">{category.type === "INCOME" ? "Revenus" : "Dépenses"}</p>
+                  <EditInfo kind="categories" item={category} done={reload}/>
                 </article>
               ))}
             </div>

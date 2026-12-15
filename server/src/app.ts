@@ -1,4 +1,5 @@
 import express from "express";
+import { management } from "./routes/management.js";
 import helmet from "helmet";
 import cors from "cors";
 import { env } from "./config/env.js";
@@ -74,6 +75,7 @@ app.use("/api/dashboard", dashboardRouter);
 app.use("/api/budgets", budgetRouter);
 app.use("/api/cards", cardRouter);
 app.use("/api/profiles", profileRouter);
+app.use("/api", management);
 
 app.use((_request, _response, next) => {
   next(
