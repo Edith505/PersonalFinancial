@@ -102,7 +102,7 @@ export function Overview({
           <article className={box}>
             <h2>
               <Link to="/goals"><ModuleIcon path="/goals" className="mr-2 inline-block size-5 align-text-bottom" />Objectifs</Link> et{" "}
-              <Link to="/projects"><ModuleIcon path="/projects" className="mr-2 inline-block size-5 align-text-bottom" />projets</Link>
+              <Link to="/projects">projets</Link>
             </h2>
             {plan.data.goals
               .filter(match)
