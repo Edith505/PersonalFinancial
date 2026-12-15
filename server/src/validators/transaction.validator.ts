@@ -24,6 +24,7 @@ export const listTransactionsQuerySchema = z
 export const createTransactionSchema = z
   .object({
     accountId: identifierSchema,
+    status: z.enum(["PENDING", "POSTED"]).default("POSTED"),
     projectId: identifierSchema.optional(),
     paymentCardId: identifierSchema.optional(),
     financialProfileId: identifierSchema,

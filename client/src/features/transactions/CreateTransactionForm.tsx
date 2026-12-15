@@ -99,6 +99,7 @@ export function CreateTransactionForm({ initialType, onCreated, onCancel }: Prop
         type,
         description,
         amountMinor,
+        status: read("pending") ? "PENDING" : "POSTED",
         transactionDate: date.toISOString(),
         ...(merchant ? { merchant } : {}),
       });
@@ -128,6 +129,7 @@ export function CreateTransactionForm({ initialType, onCreated, onCancel }: Prop
       ) : (
         <form onSubmit={handleSubmit} className="mt-5" aria-busy={submitting}>
           <fieldset disabled={submitting} className="space-y-4">
+            <label className="flex items-center gap-2"><input type="checkbox" name="pending" /> En attente, sans effet sur le solde</label>
             <legend className="sr-only">Informations de la transaction</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium">Type

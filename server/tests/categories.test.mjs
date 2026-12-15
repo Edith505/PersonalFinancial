@@ -336,15 +336,9 @@ test("API des categories sur une base temporaire", async (t) => {
           transactionDate: date,
           amountMinor: "250",
         };
-        await prisma.transaction.create({
-          data: {
-            ...data,
-            amountMinor: 250n,
-            userId: ownerId,
-            currencyCode: "CAD",
-            status: "PENDING",
-          },
-        });
+        const { item } = await call("transactions", { ...data, amountMinor:"100", status:"PENDING" }, 201);
+        assert.equal(item.postedAt, null);
+        assert.deepEqual(await report(), []);
         assert.equal(await balance(accountId), "9700");
         await call(
           "budgets",
@@ -356,7 +350,10 @@ test("API des categories sur une base temporaire", async (t) => {
           },
           201,
         );
-        const { item } = await call("transactions", data, 201);
+        const route = "transactions/" + item.id;
+        await call(route, { ...data, status:"POSTED" }, 200, "PUT");
+        await call(route, { ...data, status:"PENDING" }, 409, "PUT");
+        await call(route, { ...data, accountId:savings }, 409, "PUT");
         assert.equal(await balance(accountId), "9450");
         assert.equal(
           (await call("budgets?month=" + month)).items[0].totals.remainingMinor,

@@ -15,7 +15,7 @@ export function TransactionCancelAction({ transaction, onCancelled }: Props) {
   const [error, setError] = useState("");
   const lock = useRef(false);
 
-  if (transaction.status !== "POSTED" || transaction.type === "ADJUSTMENT") {
+  if (transaction.linked || transaction.status === "CANCELLED" || transaction.type === "ADJUSTMENT") {
     return null;
   }
 

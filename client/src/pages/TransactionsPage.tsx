@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
 import { CreateTransactionForm } from "@/features/transactions/CreateTransactionForm";
+import { EditTransaction } from "@/features/transactions/EditTransaction";
 import { TransactionCancelAction } from "@/features/transactions/TransactionCancelAction";
 import { TransactionScopeFilters } from "@/features/transactions/TransactionScopeFilters";
 import { TransactionPeriodFilters } from "@/features/transactions/TransactionPeriodFilters";
@@ -92,7 +93,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
       {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{success}</p>}
       {showForm && <CreateTransactionForm initialType={filter === "INCOME" ? "INCOME" : "EXPENSE"} onCancel={() => setShowForm(false)} onCreated={(transaction) => {
         setShowForm(false);
-        setSuccess(`La transaction « ${transaction.description} » a été comptabilisée sur le compte « ${transaction.account.name} ».`);
+        setSuccess(`Transaction enregistrée · ${transaction.description} · ${statusLabels[transaction.status]}`);
         setFilter(transaction.type === "ADJUSTMENT" ? "ALL" : transaction.type);
         setAccountId("");
         setProfileId("");
@@ -158,6 +159,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
                 {transaction.paymentCard && <p className="mt-3 break-words text-sm text-muted-foreground">Carte : {transaction.paymentCard.nickname} · •••• {transaction.paymentCard.last4}{!transaction.paymentCard.isActive && " (actuellement inactive)"}</p>}
                 {transaction.merchant && <p className="mt-3 break-words text-sm text-muted-foreground">Tiers : {transaction.merchant}</p>}
                 {transaction.status === "CANCELLED" && <p className="mt-3 text-sm text-muted-foreground">Transaction annulée, exclue du solde du compte.</p>}
+                <EditTransaction item={transaction} done={()=>{setSuccess("Transaction mise à jour.");reload()}}/>
                 <TransactionCancelAction transaction={transaction} onCancelled={() => {
                   setSuccess(`La transaction « ${transaction.description} » a été annulée. Elle reste dans votre historique.`);
                   setPage(1);

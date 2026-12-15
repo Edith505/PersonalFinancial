@@ -3,6 +3,8 @@ export type TransactionFilter = "ALL" | EntryType;
 export type TransactionStatusFilter = "ALL" | "PENDING" | "POSTED" | "CANCELLED";
 
 export interface Transaction {
+  linked: boolean;
+  projectId: string | null;
   id: string;
   type: EntryType | "ADJUSTMENT";
   status: "PENDING" | "POSTED" | "CANCELLED";
@@ -54,6 +56,7 @@ export interface TransactionOptions {
 }
 
 export interface CreateTransactionPayload {
+  status?: "PENDING" | "POSTED";
   accountId: string;
   paymentCardId?: string;
   projectId?:string;

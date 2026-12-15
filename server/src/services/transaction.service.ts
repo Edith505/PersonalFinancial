@@ -16,6 +16,9 @@ const transactionSelect = {
   currencyCode: true,
   transactionDate: true,
   postedAt: true,
+  projectId: true,
+  transferAsFee: { select: { id: true } },
+  scheduledOccurrence: { select: { id: true } },
   account: {
     select: {
       id: true,
@@ -25,7 +28,9 @@ const transactionSelect = {
   },
   financialProfile: { select: { id: true, name: true } },
   category: { select: { id: true, name: true, type: true } },
-  paymentCard: { select: { id: true, nickname: true, last4: true, isActive: true } },
+  paymentCard: {
+    select: { id: true, nickname: true, last4: true, isActive: true },
+  },
 } satisfies Prisma.TransactionSelect;
 
 type SelectedTransaction = Prisma.TransactionGetPayload<{
@@ -44,6 +49,10 @@ function serializeTransaction(transaction: SelectedTransaction) {
     minorUnit: transaction.account.currency.minorUnit,
     transactionDate: transaction.transactionDate.toISOString(),
     postedAt: transaction.postedAt?.toISOString() ?? null,
+    projectId: transaction.projectId,
+    linked: Boolean(
+      transaction.transferAsFee || transaction.scheduledOccurrence,
+    ),
     account: { id: transaction.account.id, name: transaction.account.name },
     financialProfile: transaction.financialProfile,
     category: transaction.category,
@@ -63,7 +72,11 @@ export async function cancelTransaction(userId: string, transactionId: string) {
     });
 
     if (!transaction) {
-      throw new AppError(404, "TRANSACTION_NOT_FOUND", "La transaction demandée est indisponible.");
+      throw new AppError(
+        404,
+        "TRANSACTION_NOT_FOUND",
+        "La transaction demandée est indisponible.",
+      );
     }
 
     // Une nouvelle tentative après une réponse réseau perdue reste sans effet.
@@ -72,11 +85,19 @@ export async function cancelTransaction(userId: string, transactionId: string) {
     }
 
     if (transaction.transferAsFee || transaction.scheduledOccurrence) {
-      throw new AppError(409, "TRANSACTION_LINKED", "Cette transaction dépend d’un virement ou d’une opération récurrente. Son annulation doit être traitée avec l’opération liée.");
+      throw new AppError(
+        409,
+        "TRANSACTION_LINKED",
+        "Cette transaction dépend d’un virement ou d’une opération récurrente. Son annulation doit être traitée avec l’opération liée.",
+      );
     }
 
-    if (transaction.status !== "POSTED" || transaction.type === "ADJUSTMENT") {
-      throw new AppError(409, "TRANSACTION_NOT_CANCELLABLE", "Seuls les revenus et dépenses comptabilisés peuvent être annulés ici.");
+    if (transaction.type === "ADJUSTMENT") {
+      throw new AppError(
+        409,
+        "TRANSACTION_NOT_CANCELLABLE",
+        "Seuls les revenus et dépenses comptabilisés peuvent être annulés ici.",
+      );
     }
 
     // Le compte peut être inactif : corriger son historique reste possible.
@@ -101,20 +122,36 @@ export async function cancelTransaction(userId: string, transactionId: string) {
   });
 }
 
-export async function listTransactions(userId: string, query: ListTransactionsQuery) {
-  const monthStart = query.month ? new Date(`${query.month}-01T00:00:00.000Z`) : null;
+export async function listTransactions(
+  userId: string,
+  query: ListTransactionsQuery,
+) {
+  const monthStart = query.month
+    ? new Date(`${query.month}-01T00:00:00.000Z`)
+    : null;
   const monthEnd = monthStart ? new Date(monthStart) : null;
   if (monthEnd) monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
   const where: Prisma.TransactionWhereInput = {
     userId,
     ...(query.status ? { status: query.status } : {}),
-    ...(monthStart && monthEnd ? { transactionDate: { gte: monthStart, lt: monthEnd } } : {}),
+    ...(monthStart && monthEnd
+      ? { transactionDate: { gte: monthStart, lt: monthEnd } }
+      : {}),
     ...(query.type ? { type: query.type } : {}),
-    ...(query.projectId ? {projectId:query.projectId}:{}),
-    ...(query.search ? {OR:[{description:{contains:query.search}},{merchant:{contains:query.search}}]}:{}),
+    ...(query.projectId ? { projectId: query.projectId } : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { description: { contains: query.search } },
+            { merchant: { contains: query.search } },
+          ],
+        }
+      : {}),
     ...(query.accountId ? { accountId: query.accountId } : {}),
     ...(query.paymentCardId ? { paymentCardId: query.paymentCardId } : {}),
-    ...(query.financialProfileId ? { financialProfileId: query.financialProfileId } : {}),
+    ...(query.financialProfileId
+      ? { financialProfileId: query.financialProfileId }
+      : {}),
   };
 
   return prisma.$transaction(async (tx) => {
@@ -125,7 +162,11 @@ export async function listTransactions(userId: string, query: ListTransactionsQu
         })
       : null;
     if (query.paymentCardId && !filterCard) {
-      throw new AppError(404, "CARD_NOT_FOUND", "La carte demandée est indisponible.");
+      throw new AppError(
+        404,
+        "CARD_NOT_FOUND",
+        "La carte demandée est indisponible.",
+      );
     }
     const total = await tx.transaction.count({ where });
     const items = await tx.transaction.findMany({
@@ -218,7 +259,11 @@ export async function getTransactionOptions(userId: string) {
   });
 }
 
-export async function createTransaction(userId: string, input: CreateTransactionInput) {
+export async function createTransaction(
+  userId: string,
+  input: CreateTransactionInput,
+  editId?: string,
+) {
   return prisma.$transaction(async (tx) => {
     const account = await tx.financialAccount.findUnique({
       where: { userId_id: { userId, id: input.accountId } },
@@ -232,10 +277,22 @@ export async function createTransaction(userId: string, input: CreateTransaction
       },
     });
     if (!account) {
-      throw new AppError(404, "ACCOUNT_NOT_FOUND", "Le compte demandé est indisponible.");
+      throw new AppError(
+        404,
+        "ACCOUNT_NOT_FOUND",
+        "Le compte demandé est indisponible.",
+      );
     }
-    if (!account.isActive || !account.financialProfile.isActive || !account.currency.isActive) {
-      throw new AppError(409, "ACCOUNT_UNAVAILABLE", "Le compte, son profil et sa devise doivent être actifs.");
+    if (
+      !account.isActive ||
+      !account.financialProfile.isActive ||
+      !account.currency.isActive
+    ) {
+      throw new AppError(
+        409,
+        "ACCOUNT_UNAVAILABLE",
+        "Le compte, son profil et sa devise doivent être actifs.",
+      );
     }
 
     if (input.paymentCardId !== undefined) {
@@ -244,22 +301,53 @@ export async function createTransaction(userId: string, input: CreateTransaction
         select: { id: true, isActive: true },
       });
       if (!card) {
-        throw new AppError(404, "TRANSACTION_CARD_NOT_FOUND", "Cette carte est indisponible pour le compte choisi.");
+        throw new AppError(
+          404,
+          "TRANSACTION_CARD_NOT_FOUND",
+          "Cette carte est indisponible pour le compte choisi.",
+        );
       }
       if (!card.isActive) {
-        throw new AppError(409, "TRANSACTION_CARD_INACTIVE", "La carte choisie est inactive.");
+        throw new AppError(
+          409,
+          "TRANSACTION_CARD_INACTIVE",
+          "La carte choisie est inactive.",
+        );
       }
     }
 
-    if(input.projectId && (input.type!=="EXPENSE" || !await tx.project.findFirst({where:{userId,id:input.projectId,status:"ACTIVE",currencyCode:account.currencyCode,OR:[{financialProfileId:null},{financialProfileId:input.financialProfileId}]}}))){
-      throw new AppError(409,"PROJECT_UNAVAILABLE","Projet incompatible avec cette dépense.");
+    if (
+      input.projectId &&
+      (input.type !== "EXPENSE" ||
+        !(await tx.project.findFirst({
+          where: {
+            userId,
+            id: input.projectId,
+            status: "ACTIVE",
+            currencyCode: account.currencyCode,
+            OR: [
+              { financialProfileId: null },
+              { financialProfileId: input.financialProfileId },
+            ],
+          },
+        })))
+    ) {
+      throw new AppError(
+        409,
+        "PROJECT_UNAVAILABLE",
+        "Projet incompatible avec cette dépense.",
+      );
     }
     const profile = await tx.financialProfile.findFirst({
       where: { userId, id: input.financialProfileId, isActive: true },
       select: { id: true },
     });
     if (!profile) {
-      throw new AppError(404, "PROFILE_NOT_FOUND", "Le profil demandé est indisponible.");
+      throw new AppError(
+        404,
+        "PROFILE_NOT_FOUND",
+        "Le profil demandé est indisponible.",
+      );
     }
 
     const category = await tx.category.findFirst({
@@ -267,46 +355,97 @@ export async function createTransaction(userId: string, input: CreateTransaction
       select: { id: true, type: true },
     });
     if (!category) {
-      throw new AppError(404, "CATEGORY_NOT_FOUND", "La catégorie demandée est indisponible.");
+      throw new AppError(
+        404,
+        "CATEGORY_NOT_FOUND",
+        "La catégorie demandée est indisponible.",
+      );
     }
     if (category.type !== input.type) {
-      throw new AppError(400, "CATEGORY_TYPE_MISMATCH", "Le type de la catégorie doit correspondre à celui de la transaction.");
+      throw new AppError(
+        400,
+        "CATEGORY_TYPE_MISMATCH",
+        "Le type de la catégorie doit correspondre à celui de la transaction.",
+      );
     }
 
     const transactionDate = new Date(input.transactionDate);
     const postedAt = new Date();
-    if (!Number.isFinite(transactionDate.getTime()) || transactionDate > postedAt) {
-      throw new AppError(400, "INVALID_TRANSACTION_DATE", "La date de transaction doit être valide et non future.");
+    if (
+      !Number.isFinite(transactionDate.getTime()) ||
+      transactionDate > postedAt
+    ) {
+      throw new AppError(
+        400,
+        "INVALID_TRANSACTION_DATE",
+        "La date de transaction doit être valide et non future.",
+      );
     }
     if (transactionDate < account.openingBalanceDate) {
-      throw new AppError(400, "TRANSACTION_BEFORE_OPENING", "La transaction ne peut pas précéder le début du suivi du compte.");
+      throw new AppError(
+        400,
+        "TRANSACTION_BEFORE_OPENING",
+        "La transaction ne peut pas précéder le début du suivi du compte.",
+      );
     }
 
-    const transaction = await tx.transaction.create({
-      data: {
-        userId,
-        accountId: account.id,
-        paymentCardId: input.paymentCardId ?? null,
-        projectId:input.projectId??null,
-        financialProfileId: profile.id,
-        categoryId: category.id,
-        type: input.type,
-        description: input.description,
-        merchant: input.merchant ?? null,
-        amountMinor: input.amountMinor,
-        currencyCode: account.currencyCode,
-        transactionDate,
-        status: "POSTED",
-        postedAt,
-      },
-      select: transactionSelect,
-    });
+    const existing = editId
+      ? await tx.transaction.findUnique({
+          where: { userId_id: { userId, id: editId } },
+          select: transactionSelect,
+        })
+      : null;
+    if (editId && !existing)
+      throw new AppError(
+        404,
+        "TRANSACTION_NOT_FOUND",
+        "Transaction indisponible.",
+      );
+    if (
+      existing &&
+      (existing.transferAsFee ||
+        existing.scheduledOccurrence ||
+        existing.type !== input.type ||
+        existing.account.id !== account.id ||
+        existing.status === "CANCELLED" ||
+        (existing.status === "POSTED" && input.status !== "POSTED"))
+    ) {
+      throw new AppError(
+        409,
+        "TRANSACTION_LOCKED",
+        "Cette modification est interdite.",
+      );
+    }
+    const data = {
+      userId,
+      accountId: account.id,
+      paymentCardId: input.paymentCardId ?? null,
+      projectId: input.projectId ?? null,
+      financialProfileId: profile.id,
+      categoryId: category.id,
+      type: input.type,
+      description: input.description,
+      merchant: input.merchant ?? null,
+      amountMinor: input.amountMinor,
+      currencyCode: account.currencyCode,
+      transactionDate,
+      status: input.status,
+      postedAt:
+        input.status === "PENDING" ? null : (existing?.postedAt ?? postedAt),
+    };
+    const transaction = existing
+      ? await tx.transaction.update({
+          where: { userId_id: { userId, id: existing.id } },
+          data,
+          select: transactionSelect,
+        })
+      : await tx.transaction.create({ data, select: transactionSelect });
     await tx.auditLog.create({
       data: {
         userId,
         entityType: "TRANSACTION",
         entityId: transaction.id,
-        action: "CREATE",
+        action: existing ? "UPDATE" : "CREATE",
       },
     });
 
