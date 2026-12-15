@@ -409,7 +409,10 @@ planning.get("/planning", async (_, res) => {
     where: { userId },
     _sum: { amountMinor: true },
   });
-  const projects = await prisma.project.findMany({ where: { userId } });
+  const projects = await prisma.project.findMany({
+    where: { userId },
+    omit: { userId: true },
+  });
   const costs = await prisma.transaction.groupBy({
     by: ["projectId"],
     where: {
@@ -421,6 +424,7 @@ planning.get("/planning", async (_, res) => {
     _sum: { amountMinor: true },
   });
   const goals = await prisma.financialGoal.findMany({
+    omit: { userId: true },
     where: { userId },
     include: {
       contributions: {
@@ -436,10 +440,12 @@ planning.get("/planning", async (_, res) => {
     },
   });
   const debts = await prisma.debt.findMany({
+    omit: { userId: true },
     where: { userId },
     include: { payments: { select: { principalAmountMinor: true } } },
   });
   const schedules = await prisma.scheduledTransaction.findMany({
+    omit: { userId: true },
     where: { userId, isActive: true },
     orderBy: { nextDueDate: "asc" },
     include: {

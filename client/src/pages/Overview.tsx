@@ -1,25 +1,130 @@
-import {Link} from "react-router";
-import type {DashboardData} from "@/features/dashboard/dashboard-api";
-import {useData,box} from "@/lib/api";
-import type {Plan} from "./PlanningPage";
-import type {BudgetsResponse} from "@/features/budgets/budgets-api";
-import {formatMoney} from "@/lib/format-money";
-export function Overview({data,account,profile}:{data:DashboardData;account:string;profile:string}){
- const code=data.currency.code;
- const plan=useData<Plan>("planning");
- const budgets=useData<BudgetsResponse>("budgets?month="+data.period.month+"&currencyCode="+code+(profile?"&financialProfileId="+encodeURIComponent(profile):""));
- if(!plan.data)return plan.loading;
- const money=(n:string|bigint)=>formatMoney(String(n),data.currency.minorUnit,code);
- const accounts=plan.data.accounts.filter(a=>a.code===code&&(!account||a.id===account)&&(!profile||a.profileId===profile));
- const liquid=accounts.filter(a=>["CHECKING","SAVINGS","CASH","MOBILE_MONEY"].includes(a.type)).reduce((v,a)=>v+BigInt(a.balance)-BigInt(a.reserved),0n);
- const debt=accounts.reduce((v,a)=>["LIABILITY","CREDIT"].includes(a.type)&&BigInt(a.balance)<0n?v-BigInt(a.balance):v,0n);
- const prev=BigInt(data.cashFlow.at(-2)?.expensesMinor??0);
- const due=plan.data.schedules.filter(s=>s.currencyCode===code&&(!profile||s.financialProfileId===profile)&&(!account||s.accountId===account));
- const match=(p:{currencyCode:string;financialProfileId:string|null})=>p.currencyCode===code&&(!profile||p.financialProfileId===profile);
- return <div className="grid gap-4 md:grid-cols-2">
- <article className={box}><h2>Liquidités hors réserves</h2><strong className="text-2xl">{money(liquid)}</strong><p>Crédits et dettes à rembourser · {money(debt)}</p>{prev>0n&&<p>Évolution des dépenses sur un mois · {Number((BigInt(data.activity.expensesMinor)-prev)*1000n/prev)/10} %</p>}</article>
- <article className={box}><h2><Link to="/schedule">Prochaines échéances</Link></h2>{due.slice(0,5).map(s=><p key={s.id}>{s.nextDueDate} · {s.description} · {money(s.amountMinor)}</p>)}{!due.length&&<p>Aucune échéance.</p>}</article>
- {!account&&<><article className={box}><h2><Link to="/budgets">Budgets du mois</Link></h2>{budgets.data?budgets.data.items.length?budgets.data.items.slice(0,4).map(b=><p key={b.id}>{b.name} · Reste {money(b.totals.remainingMinor)}</p>):"Aucun budget.":budgets.loading}</article>
- <article className={box}><h2><Link to="/goals">Objectifs</Link> et <Link to="/projects">projets</Link></h2>{plan.data.goals.filter(match).slice(0,4).map(g=><p key={g.id}>{g.name} · {money(g.saved)} sur {money(g.targetAmountMinor)}</p>)}{plan.data.projects.filter(match).slice(0,4).map(p=><p key={p.id}>{p.name} · {money(p.spent)} dépensés</p>)}<Link className="underline" to="/cards">Consulter les cartes</Link></article></>}
- </div>
+import { Link } from "react-router";
+import type { DashboardData } from "@/features/dashboard/dashboard-api";
+import { useData, box } from "@/lib/api";
+import type { Plan } from "./PlanningPage";
+import type { BudgetsResponse } from "@/features/budgets/budgets-api";
+import { formatMoney } from "@/lib/format-money";
+export function Overview({
+  data,
+  account,
+  profile,
+}: {
+  data: DashboardData;
+  account: string;
+  profile: string;
+}) {
+  const code = data.currency.code;
+  const plan = useData<Plan>("planning");
+  const budgets = useData<BudgetsResponse>(
+    "budgets?month=" +
+      data.period.month +
+      "&currencyCode=" +
+      code +
+      (profile ? "&financialProfileId=" + encodeURIComponent(profile) : ""),
+  );
+  if (!plan.data) return plan.loading;
+  const money = (n: string | bigint) =>
+    formatMoney(String(n), data.currency.minorUnit, code);
+  const accounts = plan.data.accounts.filter(
+    (a) =>
+      a.code === code &&
+      (!account || a.id === account) &&
+      (!profile || a.profileId === profile),
+  );
+  const liquid = accounts
+    .filter((a) =>
+      ["CHECKING", "SAVINGS", "CASH", "MOBILE_MONEY"].includes(a.type),
+    )
+    .reduce((v, a) => v + BigInt(a.balance) - BigInt(a.reserved), 0n);
+  const debt = accounts.reduce(
+    (v, a) =>
+      ["LIABILITY", "CREDIT"].includes(a.type) && BigInt(a.balance) < 0n
+        ? v - BigInt(a.balance)
+        : v,
+    0n,
+  );
+  const prev = BigInt(data.cashFlow.at(-2)?.expensesMinor ?? 0);
+  const due = plan.data.schedules.filter(
+    (s) =>
+      s.currencyCode === code &&
+      (!profile || s.financialProfileId === profile) &&
+      (!account || s.accountId === account),
+  );
+  const match = (p: {
+    currencyCode: string;
+    financialProfileId: string | null;
+  }) =>
+    p.currencyCode === code && (!profile || p.financialProfileId === profile);
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <article className={box}>
+        <h2>Liquidités hors réserves</h2>
+        <strong className="text-2xl">{money(liquid)}</strong>
+        <p>Crédits et dettes à rembourser · {money(debt)}</p>
+        {prev > 0n && (
+          <p>
+            Évolution des dépenses sur un mois ·{" "}
+            {Number(
+              ((BigInt(data.activity.expensesMinor) - prev) * 1000n) / prev,
+            ) / 10}{" "}
+            %
+          </p>
+        )}
+      </article>
+      <article className={box}>
+        <h2>
+          <Link to="/schedule">Prochaines échéances</Link>
+        </h2>
+        {due.slice(0, 5).map((s) => (
+          <p key={s.id}>
+            {s.nextDueDate} · {s.description} · {money(s.amountMinor)}
+          </p>
+        ))}
+        {!due.length && <p>Aucune échéance.</p>}
+      </article>
+      {!account && (
+        <>
+          <article className={box}>
+            <h2>
+              <Link to="/budgets">Budgets du mois</Link>
+            </h2>
+            {budgets.data
+              ? budgets.data.items.length
+                ? budgets.data.items.slice(0, 4).map((b) => (
+                    <p key={b.id}>
+                      {b.name} · Reste {money(b.totals.remainingMinor)}
+                    </p>
+                  ))
+                : "Aucun budget."
+              : budgets.loading}
+          </article>
+          <article className={box}>
+            <h2>
+              <Link to="/goals">Objectifs</Link> et{" "}
+              <Link to="/projects">projets</Link>
+            </h2>
+            {plan.data.goals
+              .filter(match)
+              .slice(0, 4)
+              .map((g) => (
+                <p key={g.id}>
+                  {g.name} · {money(g.saved)} sur {money(g.targetAmountMinor)}
+                </p>
+              ))}
+            {plan.data.projects
+              .filter(match)
+              .slice(0, 4)
+              .map((p) => (
+                <p key={p.id}>
+                  {p.name} · {money(p.spent)} dépensés
+                </p>
+              ))}
+            <Link className="underline" to="/cards">
+              Consulter les cartes
+            </Link>
+          </article>
+        </>
+      )}
+    </div>
+  );
 }

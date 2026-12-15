@@ -1,4 +1,16 @@
 @import "tailwindcss";
+@media print {
+  @page { margin: 14mm; }
+  html, body { color-scheme: light; background: white !important; }
+  #root main details, #root main [role=status] { display: none !important; }
+  #root article { break-inside: avoid; }
+  #root table { table-layout: fixed; }
+}
+@layer base {
+  main { overflow-wrap: anywhere; }
+  main :is(select, input) { max-width: 100%; }
+  :focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
+}
 @layer components { .report table{width:100%;font-size:.875rem;text-align:left}.report :is(td,th){padding:.7rem;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.report th{background:var(--muted)} summary,button:not(:disabled){cursor:pointer} article h2{font-size:1.1rem;font-weight:600} progress{accent-color:#2563eb} }
 @media print { aside,nav,button,#mobile-navigation,body #root header,form{display:none!important} #root *{color:black!important;background:white!important;box-shadow:none!important;overflow:visible!important} #root aside+div{padding-left:0!important} #root main{padding:0!important} tr{break-inside:avoid} .report table{font-size:9pt} .report :is(td,th){padding:4pt} }
 @layer components { .action label {display:block;font-size:.9rem;font-weight:500} .action :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;min-width:0;margin-top:.3rem;padding:.6rem;border:1px solid var(--input);border-radius:.65rem;background:var(--background);color:var(--foreground)} }
