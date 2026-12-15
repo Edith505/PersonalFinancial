@@ -153,7 +153,7 @@ export function CreateCardForm({ onCreated, onCancel }: Props) {
               </label>
             </div>
           </div>
-          <CardColorPicker value={visualTheme} onChange={setVisualTheme} nickname={nickname} last4={last4} />
+          <CardColorPicker value={visualTheme} onChange={setVisualTheme} nickname={nickname} last4={last4} brand={brand} holder={cardholderName} month={expiryMonth} year={expiryYear} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={submitting || options.status !== "success" || accounts.length === 0}>{submitting ? "Création en cours…" : "Créer la carte"}</Button>

@@ -90,7 +90,7 @@ export function EditCardForm({ card, onUpdated, onCancel }: Props) {
             <input type="text" inputMode="numeric" pattern="20[0-9]{2}" maxLength={4} placeholder="AAAA" value={expiryYear} onChange={(event) => setExpiryYear(event.target.value)} className={fieldClass} />
           </label>
         </div>
-        <CardColorPicker value={visualTheme} onChange={setVisualTheme} nickname={nickname} last4={card.last4} />
+        <CardColorPicker value={visualTheme} onChange={setVisualTheme} nickname={nickname} last4={card.last4} brand={card.brand} holder={cardholderName} month={expiryMonth} year={expiryYear} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={submitting}>{submitting ? "Enregistrement…" : "Enregistrer"}</Button>
