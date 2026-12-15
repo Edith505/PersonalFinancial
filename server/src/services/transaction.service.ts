@@ -110,6 +110,8 @@ export async function listTransactions(userId: string, query: ListTransactionsQu
     ...(query.status ? { status: query.status } : {}),
     ...(monthStart && monthEnd ? { transactionDate: { gte: monthStart, lt: monthEnd } } : {}),
     ...(query.type ? { type: query.type } : {}),
+    ...(query.projectId ? {projectId:query.projectId}:{}),
+    ...(query.search ? {OR:[{description:{contains:query.search}},{merchant:{contains:query.search}}]}:{}),
     ...(query.accountId ? { accountId: query.accountId } : {}),
     ...(query.paymentCardId ? { paymentCardId: query.paymentCardId } : {}),
     ...(query.financialProfileId ? { financialProfileId: query.financialProfileId } : {}),
@@ -249,7 +251,9 @@ export async function createTransaction(userId: string, input: CreateTransaction
       }
     }
 
-    // Le profil bénéficiaire peut différer du profil propriétaire du compte.
+    if(input.projectId && (input.type!=="EXPENSE" || !await tx.project.findFirst({where:{userId,id:input.projectId,status:"ACTIVE",currencyCode:account.currencyCode,OR:[{financialProfileId:null},{financialProfileId:input.financialProfileId}]}}))){
+      throw new AppError(409,"PROJECT_UNAVAILABLE","Projet incompatible avec cette dépense.");
+    }
     const profile = await tx.financialProfile.findFirst({
       where: { userId, id: input.financialProfileId, isActive: true },
       select: { id: true },
@@ -283,6 +287,7 @@ export async function createTransaction(userId: string, input: CreateTransaction
         userId,
         accountId: account.id,
         paymentCardId: input.paymentCardId ?? null,
+        projectId:input.projectId??null,
         financialProfileId: profile.id,
         categoryId: category.id,
         type: input.type,

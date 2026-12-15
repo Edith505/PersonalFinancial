@@ -56,6 +56,7 @@ export interface TransactionOptions {
 export interface CreateTransactionPayload {
   accountId: string;
   paymentCardId?: string;
+  projectId?:string;
   financialProfileId: string;
   categoryId: string;
   type: EntryType;
@@ -104,9 +105,11 @@ export async function fetchTransactions(
   accountId?: string,
   financialProfileId?: string,
   period: { month: string; status: TransactionStatusFilter } = { month: "", status: "ALL" },
+  search="",
 ): Promise<TransactionsResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (filter !== "ALL") query.set("type", filter);
+  if(search) query.set("search",search);
   if (paymentCardId !== undefined) query.set("paymentCardId", paymentCardId);
   if (accountId) query.set("accountId", accountId);
   if (financialProfileId) query.set("financialProfileId", financialProfileId);
@@ -151,6 +154,7 @@ export async function createTransaction(payload: CreateTransactionPayload): Prom
   if (!response.ok) {
     const data: { error?: { code?: string } } | null = await response.json().catch(() => null);
     const messages: Record<string, string> = {
+      PROJECT_UNAVAILABLE:"Choisissez un projet actif du même profil et de la même devise.",
       INVALID_TRANSACTION: "Vérifiez le montant, la date et les informations saisies.",
       ACCOUNT_NOT_FOUND: "Ce compte n’est plus disponible. Fermez puis rouvrez le formulaire.",
       ACCOUNT_UNAVAILABLE: "Le compte, son profil et sa devise doivent être actifs.",

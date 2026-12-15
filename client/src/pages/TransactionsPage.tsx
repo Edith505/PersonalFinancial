@@ -34,6 +34,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<TransactionFilter>(isCardView ? "EXPENSE" : "ALL");
   const [accountId, setAccountId] = useState("");
+  const [search,find]=useState("");
   const [profileId, setProfileId] = useState("");
   const [month, setMonth] = useState("");
   const [status, setStatus] = useState<TransactionStatusFilter>("ALL");
@@ -47,7 +48,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
     setState({ status: "loading" });
     async function load() {
       try {
-        const data = await fetchTransactions(page, filter, controller.signal, paymentCardId, accountId, profileId, { month, status });
+        const data = await fetchTransactions(page, filter, controller.signal, paymentCardId, accountId, profileId, { month, status },search);
         if (!controller.signal.aborted) setState({ status: "success", data });
       } catch (cause) {
         if (!controller.signal.aborted) setState({ status: "error", message: cause instanceof Error ? cause.message : "Impossible de charger les transactions." });
@@ -55,7 +56,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
     }
     void load();
     return () => controller.abort();
-  }, [page, filter, refreshKey, paymentCardId, accountId, profileId, month, status]);
+  }, [page, filter, refreshKey, paymentCardId, accountId, profileId, month, status,search]);
 
   function reload() {
     setState({ status: "loading" });
@@ -108,6 +109,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
           setPage(1);
         }}>{item.label}</Button>)}
       </div>}
+      <form className="action flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();find(String(new FormData(e.currentTarget).get("query")).trim());setPage(1)}} onReset={()=>{find("");setPage(1)}}><label>Description ou commerçant<input type="search" name="query" maxLength={100}/></label><Button type="submit">Rechercher</Button><Button type="reset" variant="outline">Effacer</Button></form>
       <TransactionScopeFilters accountId={accountId} profileId={profileId} onChange={(nextAccountId, nextProfileId) => {
         if (nextAccountId === accountId && nextProfileId === profileId) return;
         setState({ status: "loading" });

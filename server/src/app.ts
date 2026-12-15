@@ -1,5 +1,6 @@
 import express from "express";
 import { management } from "./routes/management.js";
+import { planning } from "./routes/planning.js";
 import helmet from "helmet";
 import cors from "cors";
 import { env } from "./config/env.js";
@@ -19,6 +20,7 @@ import { profileRouter } from "./routes/profile.routes.js";
 export const app = express();
 
 app.disable("x-powered-by");
+app.set("json replacer", (_key:string,value:unknown)=>typeof value==="bigint"?value.toString():value);
 
 app.use(
   helmet({
@@ -76,6 +78,7 @@ app.use("/api/budgets", budgetRouter);
 app.use("/api/cards", cardRouter);
 app.use("/api/profiles", profileRouter);
 app.use("/api", management);
+app.use("/api", planning);
 
 app.use((_request, _response, next) => {
   next(
