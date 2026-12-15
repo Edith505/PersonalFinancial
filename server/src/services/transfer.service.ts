@@ -15,6 +15,7 @@ const transferSelect = {
   sourceCurrencyCode: true,
   destinationCurrencyCode: true,
   exchangeRate: true,
+  feeTransaction:{select:{amountMinor:true}},
   transferDate: true,
   postedAt: true,
   sourceAccount: {
@@ -39,6 +40,7 @@ function serializeTransfer(transfer: SelectedTransfer) {
     sourceMinorUnit: transfer.sourceAccount.currency.minorUnit,
     destinationMinorUnit: transfer.destinationAccount.currency.minorUnit,
     exchangeRate: transfer.exchangeRate,
+    feeMinor:transfer.feeTransaction?.amountMinor.toString(),
     transferDate: transfer.transferDate.toISOString(),
     postedAt: transfer.postedAt?.toISOString() ?? null,
     sourceAccount: { id: transfer.sourceAccount.id, name: transfer.sourceAccount.name },
@@ -99,7 +101,11 @@ export async function cancelTransfer(userId: string, transferId: string) {
     if (transfer.status !== "POSTED") {
       throw new AppError(409, "TRANSFER_NOT_CANCELLABLE", "Seuls les virements comptabilisés peuvent être annulés ici.");
     }
-    if (transfer.feeTransactionId || transfer.debtPayment) {
+    if(transfer.feeTransactionId && !transfer.debtPayment){
+      await tx.transaction.update({where:{userId_id:{userId,id:transfer.feeTransactionId}},data:{status:"CANCELLED"}});
+      await tx.auditLog.create({data:{userId,entityType:"TRANSACTION",entityId:transfer.feeTransactionId,action:"CANCEL"}});
+    }
+    if (transfer.debtPayment) {
       throw new AppError(409, "TRANSFER_LINKED", "Ce virement comporte des frais ou un remboursement de dette lié. Ces opérations doivent être traitées ensemble.");
     }
 
@@ -170,7 +176,8 @@ export async function createTransfer(userId: string, input: CreateTransferInput)
         currencyCode: true,
         openingBalanceDate: true,
         financialProfile: { select: { isActive: true } },
-        currency: { select: { isActive: true } },
+        financialProfileId:true,
+        currency: { select: { isActive: true,minorUnit:true } },
       },
     });
     const source = accounts.find((account) => account.id === input.sourceAccountId);
@@ -181,9 +188,13 @@ export async function createTransfer(userId: string, input: CreateTransferInput)
     if (accounts.some((account) => !account.isActive || !account.financialProfile.isActive || !account.currency.isActive)) {
       throw new AppError(409, "TRANSFER_ACCOUNT_UNAVAILABLE", "Les deux comptes, leurs profils et leurs devises doivent être actifs.");
     }
-    if (source.currencyCode !== destination.currencyCode) {
-      throw new AppError(400, "TRANSFER_CURRENCY_MISMATCH", "Cette opération nécessite deux comptes de même devise.");
-    }
+    const fx=source.currencyCode!==destination.currencyCode;
+    if((fx&&!input.destinationAmountMinor)||(!fx&&input.destinationAmountMinor!==undefined&&input.destinationAmountMinor!==input.amountMinor)||!!input.feeMinor!==!!input.feeCategoryId)throw new AppError(400,"TRANSFER_CURRENCY_MISMATCH","Montants ou frais invalides.");
+    const received=input.destinationAmountMinor??input.amountMinor;
+    const numerator=received*10n**BigInt(source.currency.minorUnit+18);
+    const denominator=input.amountMinor*10n**BigInt(destination.currency.minorUnit);
+    const digits=((numerator+denominator/2n)/denominator).toString().padStart(19,"0");
+    const rate=fx?digits.slice(0,-18)+"."+digits.slice(-18):"1";
 
     const transferDate = new Date(input.transferDate);
     const postedAt = new Date();
@@ -196,16 +207,25 @@ export async function createTransfer(userId: string, input: CreateTransferInput)
 
     // Un seul enregistrement porte les deux côtés du mouvement.
     // listAccounts soustrait le montant source et ajoute le montant destinataire.
+    let feeTransactionId:string|undefined;
+    if(input.feeMinor&&input.feeCategoryId){
+      const category=await tx.category.findFirst({where:{userId,id:input.feeCategoryId,type:"EXPENSE",isActive:true}});
+      if(!category)throw new AppError(400,"INVALID_FEE","Catégorie indisponible.");
+      const fee=await tx.transaction.create({data:{userId,accountId:source.id,financialProfileId:source.financialProfileId,categoryId:category.id,type:"EXPENSE",status:"POSTED",postedAt,transactionDate:transferDate,amountMinor:input.feeMinor,currencyCode:source.currencyCode,description:"Frais de virement"}});
+      feeTransactionId=fee.id;
+      await tx.auditLog.create({data:{userId,entityType:"TRANSACTION",entityId:fee.id,action:"CREATE"}});
+    }
     const transfer = await tx.transfer.create({
       data: {
         userId,
         sourceAccountId: source.id,
         destinationAccountId: destination.id,
         sourceAmountMinor: input.amountMinor,
-        destinationAmountMinor: input.amountMinor,
+        destinationAmountMinor: received,
+        feeTransactionId,
         sourceCurrencyCode: source.currencyCode,
         destinationCurrencyCode: destination.currencyCode,
-        exchangeRate: "1",
+        exchangeRate: rate,
         description: input.description ?? null,
         transferDate,
         status: "POSTED",

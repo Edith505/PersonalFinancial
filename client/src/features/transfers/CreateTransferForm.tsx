@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import {useData} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { parseMoney } from "@/lib/parse-money";
 import { formatMoney } from "@/lib/format-money";
@@ -48,7 +49,8 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
   }, []);
 
   const source = accounts?.find((item) => item.id === sourceId);
-  const destinations = accounts?.filter((item) => item.id !== sourceId && item.currencyCode === source?.currencyCode) ?? [];
+  const destinations = accounts?.filter((item) => item.id !== sourceId) ?? [];
+  const {data}=useData<{categories:{id:string;name:string;type:string}[]}>("transactions/options");
   const destination = destinations.find((item) => item.id === destinationId) ?? destinations[0];
   const earliestDate = source && destination
     ? new Date(Math.max(new Date(source.openingBalanceDate).getTime(), new Date(destination.openingBalanceDate).getTime()))
@@ -84,6 +86,8 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
         sourceAccountId: source.id,
         destinationAccountId: destination.id,
         amountMinor,
+        ...(source.currencyCode!==destination.currencyCode?{destinationAmountMinor:parseMoney(String(form.get("received")),destination.minorUnit)}:{}),
+        ...(form.get("fee")?{feeMinor:parseMoney(String(form.get("fee")),source.minorUnit),feeCategoryId:String(form.get("category"))}:{}),
         transferDate: date.toISOString(),
         ...(description ? { description } : {}),
       });
@@ -99,7 +103,7 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
   return (
     <section id="create-transfer-panel" aria-labelledby="create-transfer-title" className="rounded-2xl border bg-card p-6 text-card-foreground">
       <h2 id="create-transfer-title" className="text-xl font-semibold">Nouveau virement</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Enregistrez un virement déjà effectué entre deux de vos comptes de même devise. Cette saisie ne déclenche pas de transfert bancaire.</p>
+      <p>Enregistrez le montant envoyé hors frais et, en cas de conversion, le montant réellement reçu.</p>
       {!accounts ? <>
         {loadError ? <p role="alert" className="mt-4 text-destructive">{loadError} Fermez puis rouvrez le formulaire pour réessayer.</p> : <p role="status" className="mt-4 text-muted-foreground">Chargement des comptes…</p>}
         <Button type="button" variant="outline" onClick={onCancel} className="mt-4">Fermer</Button>
@@ -124,6 +128,9 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
             <label className="text-sm font-medium">Montant ({source?.currencyCode})
               <input name="amount" value={amount} onChange={(event) => setAmount(event.target.value)} type="text" inputMode="decimal" required maxLength={30} placeholder="Ex. 50,00" className={fieldClass} />
             </label>
+            {destination&&destination.currencyCode!==source?.currencyCode&&<label>Montant reçu ({destination.currencyCode})<input required key={sourceId+destination.id} className={fieldClass} inputMode="decimal" name="received"/></label>}
+            <label>Frais supplémentaires ({source?.currencyCode}, facultatifs)<input key={sourceId} className={fieldClass} inputMode="decimal" name="fee"/></label>
+            <label>Catégorie des frais<select className={fieldClass} name="category"><option value="">Sans frais</option>{data?.categories.filter(c=>c.type==="EXPENSE").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             <label className="text-sm font-medium">Date et heure locales
               <input name="date" type="datetime-local" required defaultValue={localNow()} className={fieldClass} />
             </label>
@@ -135,8 +142,7 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
           {!destination && <p role="status" className="text-sm text-muted-foreground">Choisissez un autre compte source ou ajoutez un compte de même devise dans la page Comptes.</p>}
           {previewAmount && source && destination && <div className="space-y-1 rounded-xl bg-muted/50 p-4 text-sm" aria-label="Résumé du virement">
             <p><strong>{source.name}</strong> : débit de {previewAmount}.</p>
-            <p><strong>{destination.name}</strong> : crédit de {previewAmount}.</p>
-            <p className="text-muted-foreground">Aucun revenu ni dépense ne sera créé.</p>
+            <p>Seuls les frais supplémentaires comptent comme dépense.</p>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-3">

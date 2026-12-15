@@ -4,6 +4,7 @@ export interface Transfer {
   status: "PENDING" | "POSTED" | "CANCELLED";
   sourceAmountMinor: string;
   destinationAmountMinor: string;
+  feeMinor?:string;
   sourceCurrencyCode: string;
   destinationCurrencyCode: string;
   sourceMinorUnit: number;
@@ -34,6 +35,7 @@ export interface CreateTransferPayload {
   sourceAccountId: string;
   destinationAccountId: string;
   amountMinor: string;
+  destinationAmountMinor?:string; feeMinor?:string;feeCategoryId?:string;
   transferDate: string;
   description?: string;
 }
@@ -108,7 +110,8 @@ export async function createTransfer(payload: CreateTransferPayload): Promise<Tr
       SAME_TRANSFER_ACCOUNT: "Choisissez deux comptes différents.",
       TRANSFER_ACCOUNT_NOT_FOUND: "Un des comptes n’est plus disponible. Fermez puis rouvrez le formulaire.",
       TRANSFER_ACCOUNT_UNAVAILABLE: "Les deux comptes, leurs profils et leurs devises doivent être actifs.",
-      TRANSFER_CURRENCY_MISMATCH: "Choisissez deux comptes de même devise.",
+      TRANSFER_CURRENCY_MISMATCH: "Vérifiez le montant reçu et la catégorie de frais.",
+      INVALID_FEE:"Choisissez une catégorie de dépense active.",
       INVALID_TRANSFER_DATE: "La date doit être valide et ne peut pas être dans le futur.",
       TRANSFER_BEFORE_OPENING: "La date doit être postérieure ou égale au début du suivi des deux comptes.",
     };

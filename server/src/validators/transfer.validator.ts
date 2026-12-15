@@ -17,6 +17,9 @@ export const createTransferSchema = z
   .object({
     sourceAccountId: identifierSchema,
     destinationAccountId: identifierSchema,
+    destinationAmountMinor:z.string().regex(/^[1-9]\d{0,11}$/).transform(BigInt).optional(),
+    feeMinor:z.string().regex(/^[1-9]\d{0,11}$/).transform(BigInt).optional(),
+    feeCategoryId:identifierSchema.optional(),
     amountMinor: z
       .string()
       .max(12)

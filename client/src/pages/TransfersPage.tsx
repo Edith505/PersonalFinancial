@@ -95,6 +95,8 @@ export function TransfersPage() {
                 <div className="min-w-0 rounded-xl bg-muted/40 p-4">
                   <p className="text-sm text-muted-foreground">Compte destinataire</p>
                   <p className="break-words font-medium">{transfer.destinationAccount.name}</p>
+                  {transfer.sourceCurrencyCode!==transfer.destinationCurrencyCode&&<p>Taux {transfer.exchangeRate}</p>}
+                  {transfer.feeMinor&&<p>Frais {formatMoney(transfer.feeMinor,transfer.sourceMinorUnit,transfer.sourceCurrencyCode)}</p>}
                   <p className={`mt-2 break-words text-lg font-semibold tabular-nums ${transfer.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}>+{formatMoney(transfer.destinationAmountMinor, transfer.destinationMinorUnit, transfer.destinationCurrencyCode)}</p>
                 </div>
               </div>
