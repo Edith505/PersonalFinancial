@@ -14,6 +14,7 @@
     "db:personal": "npm run db:seed:check && tsx prisma/personal.ts",
     "test": "npm run build && node --test tests/categories.test.mjs tests/owner.test.mjs",
     "db:owner:check": "tsx prisma/check-owner.ts",
+    "auth:setup": "tsx prisma/setup.ts",
     "db:generate": "prisma generate",
     "db:seed:check": "tsc -p tsconfig.seed.json",
     "db:seed": "npm run db:seed:check && prisma db seed"
@@ -21,15 +22,20 @@
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "argon2": "^0.45.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
     "helmet": "^8.3.0",
+    "memorystore": "^1.6.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
     "@types/node": "^22.20.5",
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",

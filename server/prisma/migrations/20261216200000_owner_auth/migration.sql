@@ -1,0 +1,8 @@
+ALTER TABLE "User" ADD COLUMN "passwordHash" TEXT;
+ALTER TABLE "User" ADD COLUMN "authVersion" INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE "OwnerSetup" (
+    "id" INTEGER NOT NULL PRIMARY KEY CHECK ("id" = 1),
+    "digest" TEXT NOT NULL,
+    "expiresAt" DATETIME NOT NULL
+);

@@ -82,10 +82,10 @@ management.get("/settings", async (_, res) => {
 });
 management.patch("/settings", async (req, res) => {
   const userId = await getCurrentUserId();
-  const { displayName, email, ...data } = parse(
+  const { displayName, ...data } = parse(
     z.strictObject({
       displayName: name,
-      email: z.email().max(254).nullable(),
+
       defaultCurrencyCode: z.string().length(3),
       defaultFinancialProfileId: id.nullable(),
     }),
@@ -107,7 +107,7 @@ management.patch("/settings", async (req, res) => {
       );
     await tx.user.update({
       where: { id: userId },
-      data: { displayName, email },
+      data: { displayName },
     });
     const setting = await tx.setting.upsert({
       where: { userId },

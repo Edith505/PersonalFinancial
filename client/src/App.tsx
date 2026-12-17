@@ -1,3 +1,4 @@
+import { AuthGate } from "@/features/auth/AuthGate";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppLayout } from "@/layouts/AppLayout";
@@ -25,7 +26,7 @@ const ReportsPage = lazy(() =>
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <AuthGate><BrowserRouter>
       <Suspense fallback={<p role="status">Chargement…</p>}>
         <Routes>
           <Route element={<AppLayout />}>
@@ -83,6 +84,6 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
-    </BrowserRouter>
+    </BrowserRouter></AuthGate>
   );
 }

@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export type AccountType =
   | "CHECKING"
   | "SAVINGS"
@@ -42,7 +43,7 @@ export async function fetchAccounts(
     pageSize: "12",
   });
 
-  const response = await fetch(`/api/accounts?${params}`, {
+  const response = await privateFetch(`/api/accounts?${params}`, {
     signal,
     cache: "no-store",
     headers: {
@@ -84,7 +85,7 @@ export interface CreateAccountPayload {
 export async function fetchAccountOptions(
   signal: AbortSignal,
 ): Promise<AccountOptions> {
-  const response = await fetch("/api/accounts/options", {
+  const response = await privateFetch("/api/accounts/options", {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -103,7 +104,7 @@ export async function createAccount(
   let response: Response;
 
   try {
-    response = await fetch("/api/accounts", {
+    response = await privateFetch("/api/accounts", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -146,7 +147,7 @@ export async function changeAccountStatus(
   let response: Response;
 
   try {
-    response = await fetch(
+    response = await privateFetch(
       `/api/accounts/${encodeURIComponent(accountId)}/status`,
       {
         method: "PATCH",
@@ -203,7 +204,7 @@ export async function fetchAccountDetails(
   accountId: string,
   signal: AbortSignal,
 ): Promise<AccountDetails> {
-  const response = await fetch(
+  const response = await privateFetch(
     `/api/accounts/${encodeURIComponent(accountId)}/details`,
     {
       signal,
@@ -227,7 +228,7 @@ export async function updateAccountDetails(
   let response: Response;
 
   try {
-    response = await fetch(
+    response = await privateFetch(
       `/api/accounts/${encodeURIComponent(accountId)}`,
       {
         method: "PATCH",

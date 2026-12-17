@@ -14,6 +14,8 @@ model User {
   email       String?  @unique
   displayName String
   avatarUrl   String?
+  passwordHash String?
+  authVersion  Int @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -24,6 +26,12 @@ model User {
   financialGoals    FinancialGoal[]
   setting           Setting?
   auditLogs         AuditLog[]
+}
+
+model OwnerSetup {
+  id Int @id
+  digest String
+  expiresAt DateTime
 }
 
 model FinancialProfile {

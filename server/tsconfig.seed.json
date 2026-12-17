@@ -8,6 +8,7 @@
     "prisma/seed.ts",
     "prisma/personal.ts",
     "prisma/check-owner.ts",
+    "prisma/setup.ts",
     "prisma.config.ts",
     "src/**/*.ts"
   ],

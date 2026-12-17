@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export type EntryType = "INCOME" | "EXPENSE";
 export type TransactionFilter = "ALL" | EntryType;
 export type TransactionStatusFilter = "ALL" | "PENDING" | "POSTED" | "CANCELLED";
@@ -33,7 +34,7 @@ export interface TransactionFilterOptions {
 }
 
 export async function fetchTransactionFilterOptions(signal: AbortSignal): Promise<TransactionFilterOptions> {
-  const response = await fetch("/api/transactions/filter-options", {
+  const response = await privateFetch("/api/transactions/filter-options", {
     signal, cache: "no-store", headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error("Impossible de charger les comptes et profils du filtre.");
@@ -72,7 +73,7 @@ export interface CreateTransactionPayload {
 export async function cancelTransaction(transactionId: string): Promise<Transaction> {
   let response: Response;
   try {
-    response = await fetch(`/api/transactions/${encodeURIComponent(transactionId)}/cancel`, {
+    response = await privateFetch(`/api/transactions/${encodeURIComponent(transactionId)}/cancel`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({}),
@@ -118,7 +119,7 @@ export async function fetchTransactions(
   if (financialProfileId) query.set("financialProfileId", financialProfileId);
   if (period.month) query.set("month", period.month);
   if (period.status !== "ALL") query.set("status", period.status);
-  const response = await fetch(`/api/transactions?${query}`, {
+  const response = await privateFetch(`/api/transactions?${query}`, {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -133,7 +134,7 @@ export async function fetchTransactions(
 }
 
 export async function fetchTransactionOptions(signal: AbortSignal): Promise<TransactionOptions> {
-  const response = await fetch("/api/transactions/options", {
+  const response = await privateFetch("/api/transactions/options", {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -145,7 +146,7 @@ export async function fetchTransactionOptions(signal: AbortSignal): Promise<Tran
 export async function createTransaction(payload: CreateTransactionPayload): Promise<Transaction> {
   let response: Response;
   try {
-    response = await fetch("/api/transactions", {
+    response = await privateFetch("/api/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),

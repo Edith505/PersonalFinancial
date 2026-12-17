@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export interface Budget {
   id: string;
   periodId: string;
@@ -46,7 +47,7 @@ export interface CreateBudgetPayload {
 export async function copyBudgetPeriod(budgetId: string, periodId: string, month: string): Promise<Budget> {
   let response: Response;
   try {
-    response = await fetch(`/api/budgets/${encodeURIComponent(budgetId)}/periods/${encodeURIComponent(periodId)}/copy`, {
+    response = await privateFetch(`/api/budgets/${encodeURIComponent(budgetId)}/periods/${encodeURIComponent(periodId)}/copy`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ month }),
@@ -83,7 +84,7 @@ export async function updateBudgetLimits(
 ): Promise<Budget> {
   let response: Response;
   try {
-    response = await fetch(`/api/budgets/${encodeURIComponent(budgetId)}/periods/${encodeURIComponent(periodId)}/limits`, {
+    response = await privateFetch(`/api/budgets/${encodeURIComponent(budgetId)}/periods/${encodeURIComponent(periodId)}/limits`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ items }),
@@ -112,7 +113,7 @@ export async function updateBudgetLimits(
 
 export async function fetchBudgets(month: string, page: number, signal: AbortSignal): Promise<BudgetsResponse> {
   const query = new URLSearchParams({ month, page: String(page), pageSize: "12" });
-  const response = await fetch(`/api/budgets?${query}`, {
+  const response = await privateFetch(`/api/budgets?${query}`, {
     signal, cache: "no-store", headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error("Impossible de charger les budgets. Vérifiez le mois choisi et le serveur.");
@@ -120,7 +121,7 @@ export async function fetchBudgets(month: string, page: number, signal: AbortSig
 }
 
 export async function fetchBudgetOptions(signal: AbortSignal): Promise<BudgetOptions> {
-  const response = await fetch("/api/budgets/options", {
+  const response = await privateFetch("/api/budgets/options", {
     signal, cache: "no-store", headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error("Impossible de charger les profils, devises et catégories.");
@@ -130,7 +131,7 @@ export async function fetchBudgetOptions(signal: AbortSignal): Promise<BudgetOpt
 export async function createBudget(payload: CreateBudgetPayload): Promise<Budget> {
   let response: Response;
   try {
-    response = await fetch("/api/budgets", {
+    response = await privateFetch("/api/budgets", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),

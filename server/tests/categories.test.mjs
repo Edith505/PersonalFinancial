@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -56,16 +57,80 @@ test("API des categories sur une base temporaire", async (t) => {
     await prisma.user.create({
       data: { id: ownerId, displayName: "Test principal" },
     });
+    httpServer = app.listen(0, "127.0.0.1");
+    await once(httpServer, "listening");
+    const baseUrl = `http://127.0.0.1:${httpServer.address().port}/api/categories`;
+    const authUrl = new URL("./auth/", baseUrl);
+    const { issueSetupCode } = await import(moduleUrl("services/owner.js"));
+    const { withinLifetime, absoluteMs, idleMs } = await import(
+      moduleUrl("routes/auth.js")
+    );
+    assert.equal(withinLifetime(0, absoluteMs), false);
+    assert.equal(withinLifetime(0, absoluteMs - 1), true);
+    let cookie = "";
+    const fetch = (url, init = {}) =>
+      globalThis.fetch(url, {
+        ...init,
+        headers: {
+          Origin: process.env.FRONTEND_ORIGIN,
+          Cookie: cookie,
+          ...init.headers,
+        },
+      });
+    const post = (endpoint, body, headers = {}) =>
+      fetch(authUrl + endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      });
+    const credentials = {
+      email: "test@example.org",
+      password: randomBytes(24).toString("hex"),
+    };
+    assert.equal((await globalThis.fetch(baseUrl)).status, 401);
+    assert.equal(
+      (await globalThis.fetch(authUrl + "logout", { method: "POST" })).status,
+      403,
+    );
+    const setup = {
+      ...credentials,
+      displayName: "Test principal",
+      code: await issueSetupCode(),
+    };
+    await prisma.ownerSetup.update({
+      where: { id: 1 },
+      data: { expiresAt: new Date(0) },
+    });
+    assert.equal((await post("register", setup)).status, 403);
+    setup.code = await issueSetupCode();
+    assert.equal(
+      (await post("register", { ...setup, password: "court" })).status,
+      400,
+    );
+    const registration = await post("register", setup);
+    assert.equal(registration.status, 201);
+    const header = registration.headers.get("set-cookie");
+    assert.match(header, /HttpOnly/);
+    assert.match(header, /SameSite=Strict/);
+    cookie = header.split(";")[0];
+    assert.equal((await post("register", setup)).status, 403);
+    await assert.rejects(issueSetupCode);
+    const owner = await prisma.user.findUniqueOrThrow({
+      where: { id: ownerId },
+    });
+    assert.match(owner.passwordHash, /^\$argon2id\$/);
     await prisma.user.create({
-      data: { id: otherId, displayName: "Autre utilisateur" },
+      data: {
+        id: otherId,
+        displayName: "Autre utilisateur",
+        email: "other@example.org",
+        passwordHash: owner.passwordHash,
+      },
     });
     await prisma.category.create({
       data: { userId: otherId, name: "Alimentation", type: "EXPENSE" },
     });
 
-    httpServer = app.listen(0, "127.0.0.1");
-    await once(httpServer, "listening");
-    const baseUrl = `http://127.0.0.1:${httpServer.address().port}/api/categories`;
     async function request(suffix = "", body) {
       const response = await fetch(
         baseUrl + suffix,
@@ -246,17 +311,39 @@ test("API des categories sur une base temporaire", async (t) => {
     }
     const accountId = await account("CHECKING", "10000"),
       savings = await account("SAVINGS", "2000");
-    await t.test("couleur de carte enregistrée, modifiable et validée", async () => {
-      const data = { linkedAccountId: accountId, nickname: "Quotidienne", cardholderName: "Test",
-        brand: "VISA", type: "DEBIT", last4: "0042" };
-      await call("cards", { ...data, visualTheme: "unknown" }, 400);
-      const { item } = await call("cards", { ...data, visualTheme: "emerald" }, 201);
-      assert.equal(item.visualTheme, "emerald");
-      await call("cards/" + item.id, { visualTheme: "purple" }, 200, "PATCH");
-      await call("cards/" + item.id, { visualTheme: "unknown" }, 400, "PATCH");
-      assert.equal((await call("cards")).items[0].visualTheme, "purple");
-      assert.equal((await call("cards", { ...data, last4: "1234" }, 201)).item.visualTheme, "blue");
-    });
+    await t.test(
+      "couleur de carte enregistrée, modifiable et validée",
+      async () => {
+        const data = {
+          linkedAccountId: accountId,
+          nickname: "Quotidienne",
+          cardholderName: "Test",
+          brand: "VISA",
+          type: "DEBIT",
+          last4: "0042",
+        };
+        await call("cards", { ...data, visualTheme: "unknown" }, 400);
+        const { item } = await call(
+          "cards",
+          { ...data, visualTheme: "emerald" },
+          201,
+        );
+        assert.equal(item.visualTheme, "emerald");
+        await call("cards/" + item.id, { visualTheme: "purple" }, 200, "PATCH");
+        await call(
+          "cards/" + item.id,
+          { visualTheme: "unknown" },
+          400,
+          "PATCH",
+        );
+        assert.equal((await call("cards")).items[0].visualTheme, "purple");
+        assert.equal(
+          (await call("cards", { ...data, last4: "1234" }, 201)).item
+            .visualTheme,
+          "blue",
+        );
+      },
+    );
 
     const credit = await account("CREDIT", "-500"),
       foreign = await account("CASH", "0", "MGA");
@@ -348,7 +435,11 @@ test("API des categories sur une base temporaire", async (t) => {
           transactionDate: date,
           amountMinor: "250",
         };
-        const { item } = await call("transactions", { ...data, amountMinor:"100", status:"PENDING" }, 201);
+        const { item } = await call(
+          "transactions",
+          { ...data, amountMinor: "100", status: "PENDING" },
+          201,
+        );
         assert.equal(item.postedAt, null);
         assert.deepEqual(await report(), []);
         assert.equal(await balance(accountId), "9700");
@@ -363,9 +454,9 @@ test("API des categories sur une base temporaire", async (t) => {
           201,
         );
         const route = "transactions/" + item.id;
-        await call(route, { ...data, status:"POSTED" }, 200, "PUT");
-        await call(route, { ...data, status:"PENDING" }, 409, "PUT");
-        await call(route, { ...data, accountId:savings }, 409, "PUT");
+        await call(route, { ...data, status: "POSTED" }, 200, "PUT");
+        await call(route, { ...data, status: "PENDING" }, 409, "PUT");
+        await call(route, { ...data, accountId: savings }, 409, "PUT");
         assert.equal(await balance(accountId), "9450");
         assert.equal(
           (await call("budgets?month=" + month)).items[0].totals.remainingMinor,
@@ -407,6 +498,69 @@ test("API des categories sur une base temporaire", async (t) => {
         await call("dashboard?currencyCode=CAD&accountId=" + accountId);
       },
     );
+    await t.test("isolation, rotation, révocation et déconnexion", async () => {
+      const other = await post(
+        "login",
+        { ...credentials, email: "other@example.org" },
+        { Cookie: "" },
+      );
+      const second = other.headers.get("set-cookie").split(";")[0];
+      const list = await (
+        await fetch(baseUrl, { headers: { Cookie: second } })
+      ).json();
+      assert.equal(list.items.length, 1);
+      assert.equal(list.items[0].name, "Alimentation");
+      const denied = await fetch(root + "accounts/" + accountId, {
+        method: "PATCH",
+        headers: { Cookie: second, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Refus attendu" }),
+      });
+      assert.equal(denied.status, 404);
+      const concurrent = await post("login", credentials, { Cookie: "" });
+      const old = concurrent.headers.get("set-cookie").split(";")[0];
+      const login = await post("login", credentials);
+      const rotated = login.headers.get("set-cookie").split(";")[0];
+      assert.notEqual(rotated, cookie);
+      assert.equal((await fetch(baseUrl)).status, 401);
+      cookie = rotated;
+      const password = randomBytes(20).toString("hex");
+      assert.equal(
+        (await post("password", { current: "invalid", password })).status,
+        400,
+      );
+      assert.equal(
+        (await post("password", { current: credentials.password, password }))
+          .status,
+        200,
+      );
+      assert.equal(
+        (await fetch(baseUrl, { headers: { Cookie: old } })).status,
+        401,
+      );
+      assert.equal((await fetch(baseUrl)).status, 401);
+      assert.equal((await post("login", credentials)).status, 401);
+      cookie = (await post("login", { ...credentials, password })).headers
+        .get("set-cookie")
+        .split(";")[0];
+      assert.equal((await post("logout", {})).status, 200);
+      assert.equal((await fetch(baseUrl)).status, 401);
+      assert.equal(
+        (await fetch(baseUrl, { headers: { Cookie: second } })).status,
+        200,
+      );
+      for (let i = 0; i < 9; i++) await post("login", {});
+      assert.equal((await post("login", {})).status, 429);
+      const now = Date.now();
+      const clock = t.mock.method(Date, "now", () => now + idleMs + 1000);
+      try {
+        assert.equal(
+          (await fetch(baseUrl, { headers: { Cookie: second } })).status,
+          401,
+        );
+      } finally {
+        clock.mock.restore();
+      }
+    });
   } finally {
     if (httpServer)
       await new Promise((resolve, reject) =>

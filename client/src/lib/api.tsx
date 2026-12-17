@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 export async function api<T>(
@@ -5,7 +6,7 @@ export async function api<T>(
   body?: unknown,
   method = "POST",
 ): Promise<T> {
-  const r = await fetch(
+  const r = await privateFetch(
     "/api/" + path,
     body === undefined
       ? { cache: "no-store" }

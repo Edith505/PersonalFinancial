@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export type CardFilter = "ALL" | "ACTIVE" | "INACTIVE";
 
 export interface PaymentCard {
@@ -57,7 +58,7 @@ export interface UpdateCardInput {
 export async function updateCard(cardId: string, input: UpdateCardInput): Promise<PaymentCard> {
   let response: Response;
   try {
-    response = await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
+    response = await privateFetch(`/api/cards/${encodeURIComponent(cardId)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(input),
@@ -82,7 +83,7 @@ export async function updateCard(cardId: string, input: UpdateCardInput): Promis
 }
 
 export async function fetchCardOptions(signal: AbortSignal): Promise<CardOptions> {
-  const response = await fetch("/api/cards/options", {
+  const response = await privateFetch("/api/cards/options", {
     signal, cache: "no-store", headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error("Impossible de charger les comptes disponibles.");
@@ -92,7 +93,7 @@ export async function fetchCardOptions(signal: AbortSignal): Promise<CardOptions
 export async function createCard(input: CreateCardInput): Promise<PaymentCard> {
   let response: Response;
   try {
-    response = await fetch("/api/cards", {
+    response = await privateFetch("/api/cards", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(input),
@@ -120,7 +121,7 @@ export async function createCard(input: CreateCardInput): Promise<PaymentCard> {
 export async function fetchCards(page: number, filter: CardFilter, signal: AbortSignal): Promise<CardsResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (filter !== "ALL") query.set("status", filter);
-  const response = await fetch(`/api/cards?${query}`, {
+  const response = await privateFetch(`/api/cards?${query}`, {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -134,7 +135,7 @@ export async function fetchCards(page: number, filter: CardFilter, signal: Abort
 export async function setCardStatus(cardId: string, isActive: boolean): Promise<PaymentCard> {
   let response: Response;
   try {
-    response = await fetch(`/api/cards/${encodeURIComponent(cardId)}/status`, {
+    response = await privateFetch(`/api/cards/${encodeURIComponent(cardId)}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ isActive }),

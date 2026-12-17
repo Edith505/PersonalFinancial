@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export interface DashboardData {
   asOf: string;
   period: { month: string; timeZone: string; start: string; endExclusive: string };
@@ -18,7 +19,7 @@ export async function fetchDashboard(month: string, currencyCode: string, signal
   if(accountId)query.set("accountId",accountId);
   if(profile)query.set("financialProfileId",profile);
   if (currencyCode) query.set("currencyCode", currencyCode);
-  const response = await fetch(`/api/dashboard?${query}`, {
+  const response = await privateFetch(`/api/dashboard?${query}`, {
     signal, cache: "no-store", headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error(response.status === 400

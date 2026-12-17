@@ -1,21 +1,11 @@
-import { prisma } from "../config/database.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { AppError } from "../utils/AppError.js";
 
-const demoUserId = `c${String(1).padStart(24, "0")}`;
+// Une identité par requête, même lorsque plusieurs utilisateurs accèdent à l’API.
+export const requestOwner = new AsyncLocalStorage<string>();
 
 export async function getCurrentUserId(): Promise<string> {
-  const user = await prisma.user.findUnique({
-    where: { id: demoUserId },
-    select: { id: true },
-  });
-
-  if (!user) {
-    throw new AppError(
-      503,
-      "DEMO_USER_NOT_READY",
-      "L’utilisateur local n’est pas initialisé.",
-    );
-  }
-
-  return user.id;
+  const id = requestOwner.getStore();
+  if (!id) throw new AppError(401, "AUTH_REQUIRED", "Connexion requise.");
+  return id;
 }

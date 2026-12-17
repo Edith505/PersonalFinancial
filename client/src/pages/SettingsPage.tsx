@@ -1,5 +1,6 @@
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { Link } from "react-router";
+import { AuthForm } from "@/features/auth/AuthGate";
 import { Action, api, box, useData } from "@/lib/api";
 
 export function SettingsPage() {
@@ -25,7 +26,7 @@ export function SettingsPage() {
               "settings",
               {
                 ...v,
-                email: v.email || null,
+
                 defaultFinancialProfileId: v.defaultFinancialProfileId || null,
               },
               "PATCH",
@@ -42,8 +43,8 @@ export function SettingsPage() {
             />
           </label>
           <label>
-            Courriel facultatif
-            <input type="email" name="email" defaultValue={data.email ?? ""} />
+            Courriel de connexion
+            <input type="email" readOnly value={data.email ?? ""} />
           </label>
           <label>
             Devise par défaut
@@ -72,7 +73,11 @@ export function SettingsPage() {
           </label>
         </Action>
       </div>
-      <p>Pour changer de thème, utilisez le bouton en haut de la page.</p>
+      <div className={box}>
+        <h2 className="text-lg font-semibold">Sécurité du compte</h2>
+        <p className="my-3 text-sm">Modifier le mot de passe ferme toutes vos sessions.</p>
+        <AuthForm mode="password" />
+      </div>
       <nav className="flex flex-wrap gap-4 underline">
         <Link to="/profiles"><ModuleIcon path="/profiles" className="mr-2 inline-block size-4 align-text-bottom" />Profils</Link>
         <Link to="/categories"><ModuleIcon path="/categories" className="mr-2 inline-block size-4 align-text-bottom" />Catégories</Link>

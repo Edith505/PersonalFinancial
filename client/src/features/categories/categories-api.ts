@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export type CategoryType = "INCOME" | "EXPENSE";
 export type CategoryFilter = "ALL" | CategoryType;
 
@@ -26,7 +27,7 @@ export async function fetchCategories(
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (filter !== "ALL") query.set("type", filter);
 
-  const response = await fetch(`/api/categories?${query}`, {
+  const response = await privateFetch(`/api/categories?${query}`, {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -45,7 +46,7 @@ export async function createCategory(input: {
 }): Promise<Category> {
   let response: Response;
   try {
-    response = await fetch("/api/categories", {
+    response = await privateFetch("/api/categories", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(input),

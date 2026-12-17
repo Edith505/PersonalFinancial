@@ -14,14 +14,16 @@ try {
       db.prepare("PRAGMA foreign_key_check").get()) {
     throw new Error("Intégrité SQLite à vérifier avant toute initialisation.");
   }
-  const users = db.prepare('SELECT id FROM "User" LIMIT 2').all();
+  const users = db.prepare('SELECT id, passwordHash IS NOT NULL AS active FROM "User" LIMIT 2').all();
   const profiles = db.prepare('SELECT count(*) AS n FROM "FinancialProfile"').get()?.n;
   console.log("Base locale", filename);
   console.log("Profils financiers", profiles);
   if (users.length > 1 || (users.length === 1 && users[0].id !== "c000000000000000000000001")) {
     throw new Error("Propriétaire ambigu ou inattendu. Association automatique interdite.");
   }
-  if (!personal) {
+  if (users[0]?.active) {
+    console.log("Compte déjà activé. Inscription fermée.");
+  } else if (!personal) {
     console.log("Base de démonstration. Séparer les données avant toute activation du propriétaire.");
   } else if (!users.length) {
     console.log("Base personnelle sans utilisateur. Initialisation du premier propriétaire à prévoir.");

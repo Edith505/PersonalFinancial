@@ -1,4 +1,5 @@
 import express from "express";
+import { auth, sessions, originGuard, requireUser } from "./routes/auth.js";
 import { management } from "./routes/management.js";
 import { planning } from "./routes/planning.js";
 import { reports } from "./routes/reports.js";
@@ -77,6 +78,9 @@ app.get("/", (_request, response) => {
 });
 
 app.use("/api/health", healthRouter);
+app.use("/api", originGuard, sessions);
+app.use("/api/auth", auth);
+app.use("/api", requireUser);
 app.use("/api/accounts", accountRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/api/transactions", transactionRouter);

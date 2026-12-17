@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export interface Transfer {
   id: string;
   description: string | null;
@@ -43,7 +44,7 @@ export interface CreateTransferPayload {
 export async function cancelTransfer(transferId: string): Promise<Transfer> {
   let response: Response;
   try {
-    response = await fetch(`/api/transfers/${encodeURIComponent(transferId)}/cancel`, {
+    response = await privateFetch(`/api/transfers/${encodeURIComponent(transferId)}/cancel`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({}),
@@ -73,7 +74,7 @@ export async function cancelTransfer(transferId: string): Promise<Transfer> {
 
 export async function fetchTransfers(page: number, signal: AbortSignal): Promise<TransfersResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
-  const response = await fetch(`/api/transfers?${query}`, {
+  const response = await privateFetch(`/api/transfers?${query}`, {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -83,7 +84,7 @@ export async function fetchTransfers(page: number, signal: AbortSignal): Promise
 }
 
 export async function fetchTransferOptions(signal: AbortSignal): Promise<{ accounts: TransferAccount[] }> {
-  const response = await fetch("/api/transfers/options", {
+  const response = await privateFetch("/api/transfers/options", {
     signal,
     cache: "no-store",
     headers: { Accept: "application/json" },
@@ -95,7 +96,7 @@ export async function fetchTransferOptions(signal: AbortSignal): Promise<{ accou
 export async function createTransfer(payload: CreateTransferPayload): Promise<Transfer> {
   let response: Response;
   try {
-    response = await fetch("/api/transfers", {
+    response = await privateFetch("/api/transfers", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),

@@ -1,3 +1,4 @@
+import { privateFetch } from "@/lib/session";
 export interface FinancialProfile {
   id: string;
   name: string;
@@ -15,7 +16,7 @@ export interface ProfilesResponse {
 export async function fetchProfiles(page: number, filter: ProfileFilter, signal: AbortSignal): Promise<ProfilesResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (filter !== "ALL") query.set("status", filter);
-  const response = await fetch(`/api/profiles?${query}`, {
+  const response = await privateFetch(`/api/profiles?${query}`, {
     signal, cache: "no-store", headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error("Impossible de charger les profils. Vérifiez que le serveur est démarré.");
@@ -25,7 +26,7 @@ export async function fetchProfiles(page: number, filter: ProfileFilter, signal:
 export async function createProfile(input: { name: string; description?: string }): Promise<FinancialProfile> {
   let response: Response;
   try {
-    response = await fetch("/api/profiles", {
+    response = await privateFetch("/api/profiles", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(input),

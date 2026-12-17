@@ -1,4 +1,5 @@
 import { Menu, X } from "lucide-react";
+import { Logout } from "@/features/auth/AuthGate";
 import {useData} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { UserProfileBlock } from "@/components/profile/UserProfileBlock";
@@ -38,8 +39,9 @@ export function Topbar({ menuOpen, onToggleMenu }: TopbarProps) {
           />
         </div>
 
-        <div className="shrink-0">
+        <div className="flex shrink-0 gap-2">
           <ThemeToggle />
+          <Logout />
         </div>
       </div>
     </header>
