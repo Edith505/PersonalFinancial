@@ -22,8 +22,7 @@ export function EditTransaction({
     ? raw.slice(0, -item.minorUnit) + "," + raw.slice(-item.minorUnit)
     : raw;
   return (
-    <details className="mt-4">
-      <summary className="font-medium">Modifier la transaction</summary>
+    <div className="mt-4">
       <Action
         done={done}
         save={(v) =>
@@ -83,6 +82,6 @@ export function EditTransaction({
           </label>
         )}
       </Action>
-    </details>
+    </div>
   );
 }

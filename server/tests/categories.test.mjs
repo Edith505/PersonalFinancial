@@ -458,6 +458,8 @@ test("API des categories sur une base temporaire", async (t) => {
         await call(route, { ...data, status: "PENDING" }, 409, "PUT");
         await call(route, { ...data, accountId: savings }, 409, "PUT");
         assert.equal(await balance(accountId), "9450");
+        const selected = await call("transactions?accountId=" + accountId);
+        assert.equal(selected.balance.balanceMinor, "9450");
         assert.equal(
           (await call("budgets?month=" + month)).items[0].totals.remainingMinor,
           "150",
@@ -498,6 +500,26 @@ test("API des categories sur une base temporaire", async (t) => {
         await call("dashboard?currencyCode=CAD&accountId=" + accountId);
       },
     );
+    await t.test("tri stable des transactions avant pagination", async () => {
+      await call("transactions?sort=unknown", undefined, 400);
+      for (const sort of ["highest", "lowest", "oldest", "recent", "description"]) {
+        const query = "transactions?sort=" + sort;
+        const { items } = await call(query + "&pageSize=100");
+        assert.ok(items.length > 1);
+        for (let i = 1; i < items.length; i++) {
+          const a = items[i-1], b = items[i];
+          if (sort === "highest" || sort === "lowest") {
+            assert.ok(a.currencyCode <= b.currencyCode);
+            if (a.currencyCode === b.currencyCode) {
+              const diff = BigInt(a.amountMinor) - BigInt(b.amountMinor);
+              assert.ok(sort === "highest" ? diff >= 0n : diff <= 0n);
+            }
+          } else if (sort === "description") assert.ok(a.description <= b.description);
+          else assert.ok(sort === "oldest" ? a.transactionDate <= b.transactionDate : a.transactionDate >= b.transactionDate);
+        }
+        assert.equal((await call(query + "&pageSize=1&page=2")).items[0].id, items[1].id);
+      }
+    });
     await t.test("isolation, rotation, révocation et déconnexion", async () => {
       const other = await post(
         "login",
@@ -510,6 +532,8 @@ test("API des categories sur une base temporaire", async (t) => {
       ).json();
       assert.equal(list.items.length, 1);
       assert.equal(list.items[0].name, "Alimentation");
+      const foreign = await fetch(root + "transactions?balanceAccountId=" + accountId, {headers:{Cookie:second}});
+      assert.equal((await foreign.json()).balance, null);
       const denied = await fetch(root + "accounts/" + accountId, {
         method: "PATCH",
         headers: { Cookie: second, "Content-Type": "application/json" },

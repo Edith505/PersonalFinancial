@@ -11,6 +11,8 @@ export const listTransactionsQuerySchema = z
     page: z.coerce.number().int().min(1).max(10000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
     type: transactionTypeSchema.optional(),
+    sort: z.enum(["recent", "oldest", "highest", "lowest", "description"]).default("recent"),
+    balanceAccountId: identifierSchema.optional(),
     search: z.string().trim().min(1).max(100).optional(),
     projectId: identifierSchema.optional(),
     status: z.enum(["PENDING", "POSTED", "CANCELLED"]).optional(),

@@ -9,7 +9,9 @@ const DashboardPage = lazy(() =>
 );
 import { AccountsPage } from "@/pages/AccountsPage";
 import { CategoriesPage } from "@/pages/CategoriesPage";
-import { TransactionsPage } from "@/pages/TransactionsPage";
+const TransactionsPage = lazy(() =>
+  import("@/pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage })),
+);
 import { TransfersPage } from "@/pages/TransfersPage";
 import { BudgetsPage } from "@/pages/BudgetsPage";
 const CardsPage = lazy(() =>

@@ -1,3 +1,4 @@
+import { getAccountBalances } from "./account-balances.js";
 import { prisma } from "../config/database.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { AppError } from "../utils/AppError.js";
@@ -169,15 +170,34 @@ export async function listTransactions(
       );
     }
     const total = await tx.transaction.count({ where });
+    const orderBy: Prisma.TransactionOrderByWithRelationInput[] = [];
+    if (query.sort === "highest" || query.sort === "lowest") {
+      orderBy.push({ currencyCode: "asc" }, { amountMinor: query.sort === "highest" ? "desc" : "asc" });
+    } else if (query.sort === "description") {
+      orderBy.push({ description: "asc" });
+    }
+    const direction = query.sort === "oldest" ? "asc" : "desc";
+    orderBy.push({ transactionDate: direction }, { id: direction });
     const items = await tx.transaction.findMany({
       where,
-      orderBy: [{ transactionDate: "desc" }, { id: "desc" }],
+      orderBy,
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
       select: transactionSelect,
     });
 
+    const balanceId = query.accountId ?? query.balanceAccountId;
+    const account = balanceId ? await tx.financialAccount.findFirst({
+      where: { id: balanceId, userId },
+      select: { id: true, name: true, currencyCode: true, openingBalanceMinor: true,
+        openingBalanceDate: true, currency: { select: { minorUnit: true } } },
+    }) : null;
+    const balances = account ? await getAccountBalances(tx, userId, [account], new Date()) : null;
     return {
+      balance: account && balances ? {
+        id: account.id, name: account.name, currencyCode: account.currencyCode,
+        minorUnit: account.currency.minorUnit, balanceMinor: balances.get(account.id)!.toString(),
+      } : null,
       items: items.map(serializeTransaction),
       filterCard,
       pagination: {

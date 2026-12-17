@@ -22,7 +22,10 @@ export interface Transaction {
   paymentCard: { id: string; nickname: string; last4: string; isActive: boolean } | null;
 }
 
+export type TransactionSort = "recent" | "oldest" | "highest" | "lowest" | "description";
+
 export interface TransactionsResponse {
+  balance?: { id: string; name: string; currencyCode: string; minorUnit: number; balanceMinor: string } | null;
   items: Transaction[];
   filterCard: { id: string; nickname: string; last4: string; isActive: boolean } | null;
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
@@ -110,9 +113,13 @@ export async function fetchTransactions(
   financialProfileId?: string,
   period: { month: string; status: TransactionStatusFilter } = { month: "", status: "ALL" },
   search="",
+  sort: TransactionSort = "recent",
+  balanceAccountId = "",
 ): Promise<TransactionsResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (filter !== "ALL") query.set("type", filter);
+  query.set("sort", sort);
+  if (balanceAccountId) query.set("balanceAccountId",balanceAccountId);
   if(search) query.set("search",search);
   if (paymentCardId !== undefined) query.set("paymentCardId", paymentCardId);
   if (accountId) query.set("accountId", accountId);
