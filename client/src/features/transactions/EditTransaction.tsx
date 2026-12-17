@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/feedback/MoneyInput";
 import { Action, api } from "@/lib/api";
 import { parseMoney } from "@/lib/parse-money";
 import type { Transaction } from "./transactions-api";
@@ -64,7 +65,8 @@ export function EditTransaction({
         </label>
         <label>
           Montant en {item.currencyCode}
-          <input
+          <MoneyInput
+            minorUnit={item.minorUnit}
             name="amount"
             inputMode="decimal"
             defaultValue={amount}

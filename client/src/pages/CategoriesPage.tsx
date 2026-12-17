@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { EditInfo } from "@/lib/api";
@@ -25,7 +26,6 @@ export function CategoriesPage() {
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
-  const [success, setSuccess] = useState("");
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
@@ -65,11 +65,11 @@ export function CategoriesPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button type="button" variant="outline" onClick={reload} disabled={state.status === "loading"}>Actualiser</Button>
-          <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-category-panel" : undefined} onClick={() => { setSuccess(""); setShowForm(true); }}>Nouvelle catégorie</Button>
+          <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-category-panel" : undefined} onClick={() => { setShowForm(true); }}>Nouvelle catégorie</Button>
         </div>
       </header>
 
-      {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{success}</p>}
+
 
       {showForm && (
         <CreateCategoryForm
@@ -77,7 +77,7 @@ export function CategoriesPage() {
           onCancel={() => setShowForm(false)}
           onCreated={(category) => {
             setShowForm(false);
-            setSuccess(`La catégorie « ${category.name} » a été créée.`);
+            notify(`La catégorie « ${category.name} » a été créée.`);
             setFilter(category.type);
             setPage(1);
             reload();

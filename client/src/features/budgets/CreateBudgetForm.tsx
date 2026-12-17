@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/feedback/MoneyInput";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export function CreateBudgetForm({ initialMonth, onCreated, onCancel }: Props) {
                 }} />{category.name}
               </label>
               <label className="text-sm">Plafond ({currencyCode})
-                <input type="text" inputMode="decimal" value={amounts[category.id] ?? ""} required={selected} disabled={!selected} maxLength={30} placeholder="Ex. 300,00" aria-label={`Plafond pour ${category.name} en ${currencyCode}`} onChange={(event) => setAmounts((current) => ({ ...current, [category.id]: event.target.value }))} className={fieldClass} />
+                <MoneyInput allowZero minorUnit={options.currencies.find(c=>c.code===currencyCode)?.minorUnit} type="text" inputMode="decimal" value={amounts[category.id] ?? ""} required={selected} disabled={!selected} maxLength={30} placeholder="Ex. 300,00" aria-label={`Plafond pour ${category.name} en ${currencyCode}`} onChange={(event) => setAmounts((current) => ({ ...current, [category.id]: event.target.value }))} className={fieldClass} />
               </label>
             </div>;
           })}

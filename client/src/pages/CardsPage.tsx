@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -223,7 +224,6 @@ export function CardsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [showForm, setShowForm] = useState(false);
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -288,7 +288,7 @@ export function CardsPage() {
     return () => observer.disconnect();
   }, [index, current?.id]);
   const create = () => {
-    setSuccess("");
+
     setShowForm(true);
   };
   return (
@@ -362,7 +362,7 @@ export function CardsPage() {
             onCreated={(card) => {
               setShowForm(false);
               select(card.id);
-              setSuccess("Carte créée · " + card.nickname);
+              notify("Carte créée · " + card.nickname);
               setFilter("ACTIVE");
               setPage(1);
               reload();
@@ -433,7 +433,7 @@ export function CardsPage() {
                     onClick={() => {
                       setFilter(f.value);
                       setPage(1);
-                      setSuccess("");
+
                     }}
                   >
                     {f.label}
@@ -469,14 +469,7 @@ export function CardsPage() {
                 )}
               </div>
             </div>
-            {success && (
-              <p
-                role="status"
-                className="text-sm text-emerald-700 dark:text-emerald-300"
-              >
-                {success}
-              </p>
-            )}
+
             {current ? (
               <div className="grid items-start gap-5 xl:grid-cols-[1.15fr_1fr]">
                 <CardDetails
@@ -485,7 +478,7 @@ export function CardsPage() {
                   plan={plan}
                   onUpdated={(updated, action) => {
                     select(updated.id);
-                    setSuccess(
+                    notify(
                       action === "edit"
                         ? "Carte modifiée · " + updated.nickname
                         : updated.isActive

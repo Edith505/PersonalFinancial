@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
@@ -19,7 +20,6 @@ export function TransfersPage() {
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
-  const [success, setSuccess] = useState("");
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
@@ -56,13 +56,13 @@ export function TransfersPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button type="button" variant="outline" onClick={reload} disabled={state.status === "loading"}>Actualiser</Button>
-          <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-transfer-panel" : undefined} onClick={() => { setSuccess(""); setShowForm(true); }}>Nouveau virement</Button>
+          <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-transfer-panel" : undefined} onClick={() => { setShowForm(true); }}>Nouveau virement</Button>
         </div>
       </header>
-      {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{success}</p>}
+
       {showForm && <CreateTransferForm onCancel={() => setShowForm(false)} onCreated={(transfer) => {
         setShowForm(false);
-        setSuccess(`Le virement de « ${transfer.sourceAccount.name} » vers « ${transfer.destinationAccount.name} » a été enregistré.`);
+        notify(`Le virement de « ${transfer.sourceAccount.name} » vers « ${transfer.destinationAccount.name} » a été enregistré.`);
         setPage(1);
         reload();
       }} />}
@@ -103,7 +103,7 @@ export function TransfersPage() {
               </div>
               {transfer.status === "CANCELLED" && <p className="mt-3 text-sm text-muted-foreground">Virement annulé, exclu des soldes des deux comptes.</p>}
               <TransferCancelAction transfer={transfer} onCancelled={() => {
-                setSuccess("Le virement a été annulé. Il reste dans votre historique et ne compte plus dans les soldes.");
+                notify("Le virement a été annulé. Il reste dans votre historique et ne compte plus dans les soldes.");
                 reload();
               }} />
             </article>

@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
@@ -43,7 +44,6 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
   const [status, setStatus] = useState<TransactionStatusFilter>("ALL");
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
-  const [success, setSuccess] = useState("");
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
@@ -80,7 +80,7 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
         </div>
         <div className="flex flex-wrap gap-3">
           <Button type="button" variant="outline" onClick={reload} disabled={state.status === "loading"}>Actualiser</Button>
-          {!isCardView && <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-transaction-panel" : undefined} onClick={() => { setSuccess(""); setShowForm(true); }}>Nouvelle transaction</Button>}
+          {!isCardView && <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-transaction-panel" : undefined} onClick={() => { setShowForm(true); }}>Nouvelle transaction</Button>}
         </div>
       </header>
       {isCardView && <div className="space-y-3 rounded-2xl border bg-card p-5">
@@ -92,10 +92,10 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
           <Link to="/transactions" className="text-primary underline underline-offset-4">Voir toutes les transactions</Link>
         </nav>
       </div>}
-      {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{success}</p>}
+
       {showForm && <CreateTransactionForm initialType={filter === "INCOME" ? "INCOME" : "EXPENSE"} onCancel={() => setShowForm(false)} onCreated={(transaction) => {
         setShowForm(false);
-        setSuccess(`Transaction enregistrée · ${transaction.description} · ${statusLabels[transaction.status]}`);
+        notify(`Transaction enregistrée · ${transaction.description} · ${statusLabels[transaction.status]}`);
         setFilter(transaction.type === "ADJUSTMENT" ? "ALL" : transaction.type);
         setAccountId("");
         setProfileId("");
@@ -161,9 +161,9 @@ function TransactionsView({ paymentCardId }: { paymentCardId: string | undefined
                 {transaction.paymentCard && <p className="mt-3 break-words text-sm text-muted-foreground">Carte : {transaction.paymentCard.nickname} · •••• {transaction.paymentCard.last4}{!transaction.paymentCard.isActive && " (actuellement inactive)"}</p>}
                 {transaction.merchant && <p className="mt-3 break-words text-sm text-muted-foreground">Tiers : {transaction.merchant}</p>}
                 {transaction.status === "CANCELLED" && <p className="mt-3 text-sm text-muted-foreground">Transaction annulée, exclue du solde du compte.</p>}
-                <EditTransaction item={transaction} done={()=>{setSuccess("Transaction mise à jour.");reload()}}/>
+                <EditTransaction item={transaction} done={()=>{notify("Transaction mise à jour.");reload()}}/>
                 <TransactionCancelAction transaction={transaction} onCancelled={() => {
-                  setSuccess(`La transaction « ${transaction.description} » a été annulée. Elle reste dans votre historique.`);
+                  notify(`La transaction « ${transaction.description} » a été annulée. Elle reste dans votre historique.`);
                   setPage(1);
                   reload();
                 }} />

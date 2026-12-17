@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,6 @@ export function BudgetsPage() {
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
-  const [success, setSuccess] = useState("");
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
@@ -86,13 +86,13 @@ export function BudgetsPage() {
       <div><p className="text-sm font-medium text-muted-foreground">Votre espace financier</p><h1 id="budgets-title" className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"><ModuleIcon path="/budgets" className="size-7 print:hidden" />Budgets</h1><p className="mt-2 text-muted-foreground">Suivez vos dépenses par catégorie, par mois et par devise.</p></div>
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="outline" onClick={reload} disabled={state.status === "loading"}>Actualiser</Button>
-        <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-budget-panel" : undefined} onClick={() => { setSuccess(""); setShowForm(true); }}>Nouveau budget</Button>
+        <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-budget-panel" : undefined} onClick={() => { setShowForm(true); }}>Nouveau budget</Button>
       </div>
     </header>
-    {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{success}</p>}
+
     {showForm && <CreateBudgetForm initialMonth={month} onCancel={() => setShowForm(false)} onCreated={(budget) => {
       setShowForm(false); setMonth(budget.period.month); setPage(1);
-      setSuccess(`Le budget « ${budget.name} » a été créé.`); reload();
+      notify(`Le budget « ${budget.name} » a été créé.`); reload();
     }} />}
     <label className="inline-block text-sm font-medium">Mois
       <input type="month" min="2000-01" max="2099-12" value={month} onChange={(event) => {
@@ -106,7 +106,7 @@ export function BudgetsPage() {
     {state.status === "error" && <div className="rounded-2xl border border-destructive/40 bg-card p-6"><p role="alert" className="text-destructive">{state.message}</p><Button type="button" variant="outline" onClick={reload} className="mt-4">Réessayer</Button></div>}
     {state.status === "success" && <>
       <p role="status" className="text-sm text-muted-foreground">{state.data.pagination.total} budget(s) pour ce mois. Périodes en UTC.</p>
-      {state.data.items.length === 0 ? <div className="rounded-2xl border bg-card p-8"><h2 className="text-lg font-semibold">Aucun budget sur cette page</h2><p className="mt-2 text-muted-foreground">Choisissez un autre mois ou créez un budget.</p></div> : <div className="grid items-start gap-6 xl:grid-cols-2">{state.data.items.map((budget) => <BudgetCard key={budget.periodId} budget={budget} onUpdated={(updated) => { setSuccess(`Les plafonds du budget « ${updated.name} » ont été modifiés.`); reload(); }} onCopied={(created) => { setMonth(created.period.month); setPage(1); setSuccess(`Le budget « ${created.name} » a été reconduit pour ${created.period.month}.`); reload(); }} />)}</div>}
+      {state.data.items.length === 0 ? <div className="rounded-2xl border bg-card p-8"><h2 className="text-lg font-semibold">Aucun budget sur cette page</h2><p className="mt-2 text-muted-foreground">Choisissez un autre mois ou créez un budget.</p></div> : <div className="grid items-start gap-6 xl:grid-cols-2">{state.data.items.map((budget) => <BudgetCard key={budget.periodId} budget={budget} onUpdated={(updated) => { notify(`Les plafonds du budget « ${updated.name} » ont été modifiés.`); reload(); }} onCopied={(created) => { setMonth(created.period.month); setPage(1); notify(`Le budget « ${created.name} » a été reconduit pour ${created.period.month}.`); reload(); }} />)}</div>}
       <nav aria-label="Pagination des budgets" className="flex flex-wrap items-center justify-between gap-4">
         <Button type="button" variant="outline" disabled={page <= 1} onClick={() => changePage(page - 1)}>Précédent</Button>
         <span className="text-sm text-muted-foreground">Page {page} sur {Math.max(1, state.data.pagination.totalPages)}</span>

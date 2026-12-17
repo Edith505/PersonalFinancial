@@ -1,3 +1,4 @@
+import { Notifications } from "@/components/feedback/Notifications";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Wallet, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Outlet, useLocation } from "react-router";
@@ -165,6 +166,7 @@ export function AppLayout() {
             </div>
           </Suspense>
         </PageContainer>
+        <Notifications />
       </div>
     </div>
   );

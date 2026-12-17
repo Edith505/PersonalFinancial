@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/feedback/MoneyInput";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { parseMoney } from "@/lib/parse-money";
@@ -49,7 +50,7 @@ export function EditBudgetLimitsForm({ budget, onSaved, onCancel }: Props) {
         <legend className="sr-only">Plafonds par catégorie</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {budget.items.map((item) => <label key={item.id} className="text-sm font-medium">{item.category.name}
-            <input name={item.id} type="text" inputMode="decimal" required maxLength={30} defaultValue={editableAmount(item.plannedMinor, budget.minorUnit)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+            <MoneyInput allowZero minorUnit={budget.minorUnit} name={item.id} type="text" inputMode="decimal" required maxLength={30} defaultValue={editableAmount(item.plannedMinor, budget.minorUnit)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
           </label>)}
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

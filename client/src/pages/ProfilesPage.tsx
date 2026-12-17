@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { EditInfo } from "@/lib/api";
@@ -21,7 +22,6 @@ export function ProfilesPage() {
   const [filter, setFilter] = useState<ProfileFilter>("ALL");
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
-  const [success, setSuccess] = useState("");
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
@@ -59,13 +59,13 @@ export function ProfilesPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button type="button" variant="outline" disabled={state.status === "loading"} onClick={reload}>Actualiser</Button>
-          <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-profile-panel" : undefined} onClick={() => { setSuccess(""); setShowForm(true); }}>Nouveau profil</Button>
+          <Button type="button" disabled={showForm} aria-expanded={showForm} aria-controls={showForm ? "create-profile-panel" : undefined} onClick={() => { setShowForm(true); }}>Nouveau profil</Button>
         </div>
       </header>
-      {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{success}</p>}
+
       {showForm && <CreateProfileForm onCancel={() => setShowForm(false)} onCreated={(profile) => {
         setShowForm(false);
-        setSuccess(`Le profil « ${profile.name} » a été créé.`);
+        notify(`Le profil « ${profile.name} » a été créé.`);
         setFilter("ACTIVE");
         setPage(1);
         reload();

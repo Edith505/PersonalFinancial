@@ -1,3 +1,7 @@
+import {
+  useConfirmation,
+  type Confirmation,
+} from "@/components/feedback/useConfirmation";
 import { privateFetch } from "@/lib/session";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -64,29 +68,34 @@ export function Action({
   children,
   save,
   label = "Enregistrer",
+  confirmation,
   done,
 }: {
   children?: ReactNode;
   save: (v: Values) => Promise<unknown>;
   label?: string;
+  confirmation?: Confirmation;
   done: () => void;
 }) {
+  const { ask, modal } = useConfirmation();
   const [error, fail] = useState(""),
     [busy, set] = useState(false),
     lock = useRef(false);
   return (
     <form
       className="action"
+      aria-busy={busy}
       onSubmit={async (e) => {
         e.preventDefault();
         if (lock.current) return;
         lock.current = true;
-        set(true);
         fail("");
         const values = Object.fromEntries(
           new FormData(e.currentTarget),
         ) as Values;
         try {
+          if (confirmation && !(await ask(confirmation))) return;
+          set(true);
           await save(values);
           done();
         } catch (e) {
@@ -101,6 +110,7 @@ export function Action({
         }
       }}
     >
+      {modal}
       <fieldset disabled={busy} className="grid gap-3 min-w-0">
         {children}
         {error && (

@@ -190,7 +190,7 @@ export function CreateAccountForm({ onCreated, onCancel }: Props) {
           Un profil actif et une devise active sont nécessaires.
         </p>
       ) : (
-        <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+        <form aria-busy={submitting} onSubmit={handleSubmit} className="mt-5 space-y-5">
           <fieldset disabled={submitting} className="space-y-5">
             <legend className="sr-only">Informations du compte</legend>
 

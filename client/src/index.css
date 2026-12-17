@@ -159,3 +159,24 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+
+@layer components {
+  main input[aria-invalid="true"] { border-color: var(--destructive); }
+  main form[aria-busy="true"] button[type="submit"] { cursor: progress; }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    main :is([id^="create-"][id$="-panel"], form[aria-labelledby], [role="group"][aria-busy]) {
+      animation: ft-form-in 170ms ease-out;
+    }
+    main button[type="submit"]:not(:disabled):active { transform: scale(.98); }
+    main form[aria-busy="true"] button[type="submit"]::before {
+      content: "";
+      width: .9rem;
+      height: .9rem;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+  }
+}
+@keyframes ft-form-in { from { opacity: .5; transform: translateY(5px); } }

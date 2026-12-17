@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -141,8 +142,7 @@ export function PlanningPage({ path }: { path: string }) {
         defaultFinancialProfileId: string | null;
       } | null;
     }>("settings");
-  const [account, pick] = useState(""),
-    [message, say] = useState("");
+  const [account, pick] = useState("");
   if (!plan.data) return plan.loading;
   if (!opt.data) return opt.loading;
   if (!settings.data) return settings.loading;
@@ -156,7 +156,7 @@ export function PlanningPage({ path }: { path: string }) {
   const fmt = (n: string | bigint, c: string) =>
     formatMoney(String(n), unit(c), c);
   const done = () => {
-    say("Modification enregistrée.");
+    notify("Modification enregistrée.");
     plan.reload();
   };
   const send = (body: unknown) => api("planning", body);
@@ -187,7 +187,7 @@ export function PlanningPage({ path }: { path: string }) {
       <p className="hidden print:block">
         Situation au {new Date().toLocaleString("fr-CA")}
       </p>
-      {message && <p role="status">{message}</p>}
+
       {path !== "/savings" && (
         <details className={box}>
           <summary className="cursor-pointer font-semibold">
@@ -464,9 +464,13 @@ export function PlanningPage({ path }: { path: string }) {
                       key={action}
                       label={label}
                       done={done}
+                      confirmation={{
+                        title: label + " ?",
+                        details: [s.description, s.nextDueDate, fmt(s.amountMinor, s.currencyCode),
+                          action === "CANCELLED" ? "Les prochaines échéances de la série seront arrêtées." : action === "SKIPPED" ? "Cette échéance sera ignorée." : "Cette opération sera inscrite au compte."],
+                        destructive: action === "CANCELLED",
+                      }}
                       save={async () => {
-                        if (!confirm(label + " · " + s.description + " ?"))
-                          throw Error("Action annulée.");
                         await send({
                           op: "occurrence",
                           id: s.id,

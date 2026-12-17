@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/feedback/MoneyInput";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import {useData} from "@/lib/api";
@@ -170,7 +171,7 @@ export function CreateTransactionForm({ initialType, onCreated, onCancel }: Prop
               </label>
               {type==="EXPENSE"&&<label>Projet facultatif<select key={accountId+profileId} className={fieldClass} name="project"><option value="">Sans projet</option>{plan?.projects.filter(p=>p.status==="ACTIVE"&&p.currencyCode===account?.currencyCode&&(!p.financialProfileId||p.financialProfileId===profileId)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
               <label className="text-sm font-medium">Montant ({account?.currencyCode})
-                <input name="amount" type="text" inputMode="decimal" required maxLength={30} placeholder="Ex. 25,50" className={fieldClass} />
+                <MoneyInput minorUnit={account?.minorUnit} name="amount" type="text" inputMode="decimal" required maxLength={30} placeholder="Ex. 25,50" className={fieldClass} />
               </label>
               <label className="text-sm font-medium">Date et heure locales
                 <input name="date" type="datetime-local" required defaultValue={localNow()} className={fieldClass} />

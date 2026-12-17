@@ -149,7 +149,7 @@ export function EditAccountForm({
           </Button>
         </>
       ) : (
-        <form onSubmit={handleSubmit} className="mt-4">
+        <form aria-busy={submitting} onSubmit={handleSubmit} className="mt-4">
           <fieldset disabled={submitting} className="space-y-4">
             <legend className="sr-only">
               Informations descriptives

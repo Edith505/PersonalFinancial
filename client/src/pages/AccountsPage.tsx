@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,6 @@ type LoadState =
 
 export function AccountsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(
@@ -117,7 +117,7 @@ export function AccountsPage() {
             }
             disabled={showCreateForm}
             onClick={() => {
-              setSuccessMessage("");
+
               setShowCreateForm(true);
             }}
           >
@@ -126,21 +126,14 @@ export function AccountsPage() {
         </div>
       </header>
 
-      {successMessage && (
-        <p
-          role="status"
-          className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-        >
-          {successMessage}
-        </p>
-      )}
+
 
       {showCreateForm && (
         <CreateAccountForm
           onCancel={() => setShowCreateForm(false)}
           onCreated={(account) => {
             setShowCreateForm(false);
-            setSuccessMessage(`Le compte « ${account.name} » a été créé.`);
+            notify(`Le compte « ${account.name} » a été créé.`);
             setPage(1);
             reload();
           }}
@@ -259,7 +252,7 @@ export function AccountsPage() {
                       onCancel={() => setEditingAccountId(null)}
                       onSaved={(name) => {
                         setEditingAccountId(null);
-                        setSuccessMessage(
+                        notify(
                           `Le compte « ${name} » a été modifié.`,
                         );
                         reload();
@@ -273,7 +266,7 @@ export function AccountsPage() {
                         disabled={editingAccountId !== null}
                         aria-label={`Modifier le compte ${account.name}`}
                         onClick={() => {
-                          setSuccessMessage("");
+
                           setEditingAccountId(account.id);
                         }}
                       >
@@ -283,7 +276,7 @@ export function AccountsPage() {
                       <AccountStatusActions
                         account={account}
                         onChanged={(isActive) => {
-                          setSuccessMessage(
+                          notify(
                             `Le compte « ${account.name} » a été ${
                               isActive ? "réactivé" : "désactivé"
                             }.`,
