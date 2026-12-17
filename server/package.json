@@ -12,7 +12,8 @@
     "db:validate": "prisma validate",
     "db:format": "prisma format",
     "db:personal": "npm run db:seed:check && tsx prisma/personal.ts",
-    "test": "npm run test:categories",
+    "test": "npm run build && node --test tests/categories.test.mjs tests/owner.test.mjs",
+    "db:owner:check": "tsx prisma/check-owner.ts",
     "db:generate": "prisma generate",
     "db:seed:check": "tsc -p tsconfig.seed.json",
     "db:seed": "npm run db:seed:check && prisma db seed"

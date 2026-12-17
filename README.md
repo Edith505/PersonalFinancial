@@ -42,6 +42,12 @@ Ouvrir [l’application locale](http://127.0.0.1:5173/). Vite relaie les requêt
 
 Le fichier `server/.env.example` choisit `file:./prisma/demo.db`. Sur une base vierge, la démonstration crée deux profils, quatre comptes, une carte, un objectif et un projet. Les opérations fictives sont datées du jour de l’initialisation à partir du 1er novembre 2026. Relancer le seed sur une base existante ne recrée pas ces opérations. Pour une installation déjà configurée, conserver le fichier .env et lancer simplement `npm run dev` depuis la racine.
 
+## Vérifier la base avant l’activation du propriétaire
+
+Depuis la racine, lancer `npm run db:owner:check --prefix server`. Cette commande ouvre la base configurée en lecture seule, contrôle son intégrité et signale les propriétaires ambigus. Elle ne crée aucun identifiant de connexion. Le script de démonstration ne rajoute plus de données dès qu’un utilisateur existe.
+
+Si des données personnelles ont été saisies dans `demo.db`, conserver cette base et la sauvegarder avant de préparer leur transfert. Changer la variable de configuration ne déplace aucune donnée. Ne pas utiliser le nom du fichier ou le courriel enregistré comme preuve d’identité.
+
 ## Créer un espace personnel distinct
 
 Arrêter le serveur. Dans `server/.env`, remplacer la ligne DATABASE_URL par `DATABASE_URL=file:./prisma/personal.db`. Pour la première utilisation uniquement, exécuter depuis la racine du projet les commandes suivantes.

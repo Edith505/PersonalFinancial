@@ -35,7 +35,6 @@ const secondaryProfileId = demoId(11);
 
 async function main() {
   await prisma.$transaction(async (tx) => {
-    const fresh = (await tx.user.count()) === 0;
     const otherUser = await tx.user.findFirst({
       where: {
         id: { not: userId },
@@ -47,6 +46,13 @@ async function main() {
       throw new Error(
         "Seed refusé : cette base contient un autre utilisateur.",
       );
+    }
+
+    // Le propriétaire local historique et la démo ont le même identifiant.
+    // Ne jamais compléter un espace existant avec des données fictives.
+    if (await tx.user.count()) {
+      console.log("Espace déjà initialisé. Aucune donnée de démonstration ajoutée.");
+      return;
     }
 
     await tx.user.upsert({
@@ -146,7 +152,7 @@ async function main() {
       },
     });
 
-    if (fresh) {
+    {
       const now = new Date();
       const day = now.toISOString().slice(0, 10);
       const scope = {
