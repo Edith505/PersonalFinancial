@@ -1,3 +1,7 @@
+import { Link } from "react-router";
+import { CardPayment } from "@/features/cards/CardPayment";
+import { cycleDate, frequencyLabels } from "@/features/cards/cycle";
+import { notify } from "@/lib/notify";
 import { useState } from "react";
 import type { PaymentCard } from "@/features/cards/cards-api";
 import { Action, api, useData } from "@/lib/api";
@@ -22,14 +26,20 @@ export function CardSummary({
     );
   const money = (n: bigint | string) => formatMoney(String(n), a.unit, a.code);
   const due = BigInt(a.balance) < 0n ? -BigInt(a.balance) : 0n;
+  const scheduled =
+    plan.data?.schedules.filter((s) => s.paymentCardId === card.id) ?? [];
   const limit = a.limit?.padStart(a.unit + 1, "0");
   return (
     <div className="px-6 pb-5 space-y-3">
-      {a.type === "CREDIT" ? (
+      {a.type === "CREDIT" && card.type === "CREDIT" ? (
         <>
           <div className="space-y-2 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-400/10">
             <p className="text-xs font-medium">Solde dû</p>
             <strong className="block text-xl tabular-nums">{money(due)}</strong>
+            {BigInt(a.balance) > 0n && (
+              <p>Solde créditeur · {money(a.balance)}</p>
+            )}
+            {!a.limit && <p>Limite de crédit à configurer.</p>}
             {a.limit && BigInt(a.limit) > 0n && (
               <>
                 <progress
@@ -47,20 +57,35 @@ export function CardSummary({
               </>
             )}
           </div>
-          {(a.closing || a.due) && (
-            <p className="text-sm">
-              {[
-                a.closing && "Clôture le " + a.closing,
-                a.due && "Échéance le " + a.due,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              Prochaine clôture
+              <strong className="block">{cycleDate(a.nextClosing)}</strong>
+            </div>
+            <div>
+              Paiement du crédit
+              <strong className="block">{cycleDate(a.nextPayment)}</strong>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Dates indicatives en UTC selon les jours configurés. Le solde dû
+            regroupe toutes les cartes du compte.
+          </p>
+          {due > 0n && a.active && plan.data && (
+            <CardPayment
+              cardId={card.id}
+              destination={a}
+              accounts={plan.data.accounts}
+              done={plan.reload}
+            />
           )}
           <details>
             <summary>Conditions du compte de crédit</summary>
             <Action
-              done={plan.reload}
+              done={() => {
+                notify("Conditions de crédit mises à jour.");
+                plan.reload();
+              }}
               save={(v) =>
                 api(
                   "credit/" + a.id,
@@ -110,15 +135,60 @@ export function CardSummary({
           </details>
         </>
       ) : (
-        <strong>Solde du compte {money(a.balance)}</strong>
-      )}
-      {plan.data?.schedules
-        .filter((s) => s.paymentCardId === card.id)
-        .map((s) => (
-          <p key={s.id}>
-            {s.nextDueDate} · {s.description} · {money(s.amountMinor)}
+        <div className="space-y-1 rounded-xl bg-muted p-4 text-sm">
+          <p>
+            {card.type === "PREPAID"
+              ? "Solde du compte prépayé"
+              : card.type === "DEBIT"
+                ? "Solde du compte débité"
+                : "Solde du compte associé"}
           </p>
+          <strong className="text-xl tabular-nums">{money(a.balance)}</strong>
+          {card.type === "PREPAID" && (
+            <p>Le solde reflète l’ensemble des mouvements du compte associé.</p>
+          )}
+          {card.type === "CREDIT" && (
+            <p>
+              Cette carte existante est associée à un compte qui ne gère pas le
+              crédit.
+            </p>
+          )}
+        </div>
+      )}
+      <nav className="flex flex-wrap gap-4 text-sm underline">
+        <Link to={"/transactions?accountId=" + encodeURIComponent(a.id)}>
+          Historique du compte
+        </Link>
+        <Link to={"/transfers?accountId=" + encodeURIComponent(a.id)}>
+          Virements du compte
+        </Link>
+      </nav>
+      <section className="space-y-2 border-t pt-4 text-sm">
+        <h3 className="font-semibold">Paiements planifiés sur la carte</h3>
+        {scheduled.length === 0 && (
+          <p className="text-muted-foreground">Aucun paiement planifié.</p>
+        )}
+        {scheduled.map((s) => (
+          <div
+            key={s.id}
+            className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted/60 p-3"
+          >
+            <div>
+              <strong>{s.description}</strong>
+              <p>
+                {cycleDate(s.nextDueDate)} ·{" "}
+                {frequencyLabels[s.frequency] ?? s.frequency}
+              </p>
+            </div>
+            <span className="font-semibold tabular-nums">
+              {money(s.amountMinor)}
+            </span>
+          </div>
         ))}
+        <Link to="/schedule" className="inline-block underline">
+          Gérer les échéances
+        </Link>
+      </section>
       <button className="underline" onClick={() => toggle(!open)}>
         {open ? "Fermer" : "Détail mensuel"}
       </button>

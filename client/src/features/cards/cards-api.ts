@@ -28,6 +28,7 @@ export interface CardsResponse {
 
 export interface CardOptions {
   accounts: Array<{
+    type: string;
     id: string;
     name: string;
     currencyCode: string;
@@ -104,6 +105,7 @@ export async function createCard(input: CreateCardInput): Promise<PaymentCard> {
   if (!response.ok) {
     const result: { error?: { code?: string } } = await response.json().catch(() => ({}));
     switch (result.error?.code) {
+      case "CARD_ACCOUNT_TYPE": throw new Error("Le type de carte et le compte choisi sont incompatibles.");
       case "INVALID_CARD": throw new Error("Vérifiez les champs, les quatre chiffres et le mois et l’année d’expiration.");
       case "ACCOUNT_NOT_FOUND":
       case "CARD_ACCOUNT_UNAVAILABLE": throw new Error("Ce compte n’est plus disponible. Actualisez les comptes du formulaire et choisissez un compte actif.");

@@ -64,6 +64,7 @@ export async function getCardOptions(userId: string) {
     select: {
       id: true,
       name: true,
+      type: true,
       currencyCode: true,
       financialProfile: { select: { id: true, name: true } },
     },
@@ -77,6 +78,7 @@ export async function createCard(userId: string, input: CreateCardInput) {
       where: { id: input.linkedAccountId, userId },
       select: {
         id: true,
+        type: true,
         isActive: true,
         financialProfile: { select: { isActive: true } },
         currency: { select: { isActive: true } },
@@ -89,6 +91,10 @@ export async function createCard(userId: string, input: CreateCardInput) {
       throw new AppError(409, "CARD_ACCOUNT_UNAVAILABLE", "Choisissez un compte actif dont le profil et la devise sont actifs.");
     }
 
+    if ((input.type === "CREDIT" && account.type !== "CREDIT") ||
+        (["DEBIT", "PREPAID"].includes(input.type) && ["CREDIT", "LIABILITY"].includes(account.type))) {
+      throw new AppError(409, "CARD_ACCOUNT_TYPE", "Ce type de carte ne correspond pas au compte choisi.");
+    }
     const card = await tx.paymentCard.create({
       data: {
         userId,

@@ -72,8 +72,9 @@ export async function cancelTransfer(transferId: string): Promise<Transfer> {
   }
 }
 
-export async function fetchTransfers(page: number, signal: AbortSignal): Promise<TransfersResponse> {
+export async function fetchTransfers(page: number, signal: AbortSignal, accountId = ""): Promise<TransfersResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
+  if (accountId) query.set("accountId", accountId);
   const response = await privateFetch(`/api/transfers?${query}`, {
     signal,
     cache: "no-store",

@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
@@ -32,9 +33,7 @@ export function AccountsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editingAccountId, setEditingAccountId] = useState<string | null>(
-    null,
-  );
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [state, setState] = useState<LoadState>({
     status: "loading",
   });
@@ -90,7 +89,8 @@ export function AccountsPage() {
           <h1
             id="accounts-title"
             className="flex items-center gap-3 mt-1 text-3xl font-semibold tracking-tight"
-          ><ModuleIcon path="/accounts" className="size-7 print:hidden" />
+          >
+            <ModuleIcon path="/accounts" className="size-7 print:hidden" />
             Comptes
           </h1>
 
@@ -112,12 +112,9 @@ export function AccountsPage() {
           <Button
             type="button"
             aria-expanded={showCreateForm}
-            aria-controls={
-              showCreateForm ? "create-account-panel" : undefined
-            }
+            aria-controls={showCreateForm ? "create-account-panel" : undefined}
             disabled={showCreateForm}
             onClick={() => {
-
               setShowCreateForm(true);
             }}
           >
@@ -125,8 +122,6 @@ export function AccountsPage() {
           </Button>
         </div>
       </header>
-
-
 
       {showCreateForm && (
         <CreateAccountForm
@@ -223,9 +218,7 @@ export function AccountsPage() {
                     {accountTypeLabels[account.type]}
                   </p>
 
-                  <p className="mt-5 text-sm text-muted-foreground">
-                    Solde
-                  </p>
+                  <p className="mt-5 text-sm text-muted-foreground">Solde</p>
 
                   <p
                     className={`mt-1 break-words text-2xl font-semibold tabular-nums ${
@@ -245,6 +238,42 @@ export function AccountsPage() {
                     {account.financialProfile.name}
                   </p>
 
+                  <nav
+                    aria-label={"Historique de " + account.name}
+                    className="mt-4 flex flex-wrap gap-2 text-sm font-medium"
+                  >
+                    <Link
+                      className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 hover:underline"
+                      to={
+                        "/transactions?accountId=" +
+                        encodeURIComponent(account.id)
+                      }
+                    >
+                      <ModuleIcon path="/transactions" className="size-4" />
+                      Transactions
+                    </Link>
+                    <Link
+                      className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 hover:underline"
+                      to={
+                        "/transfers?accountId=" + encodeURIComponent(account.id)
+                      }
+                    >
+                      <ModuleIcon path="/transfers" className="size-4" />
+                      Virements
+                    </Link>
+                    {account.isActive && (
+                      <Link
+                        className="inline-flex items-center rounded-xl px-3 py-2 text-blue-700 hover:underline dark:text-blue-300"
+                        to={
+                          "/transfers?accountId=" +
+                          encodeURIComponent(account.id) +
+                          "&new=1"
+                        }
+                      >
+                        Virer depuis ce compte
+                      </Link>
+                    )}
+                  </nav>
                   {editingAccountId === account.id ? (
                     <EditAccountForm
                       key={account.id}
@@ -252,9 +281,7 @@ export function AccountsPage() {
                       onCancel={() => setEditingAccountId(null)}
                       onSaved={(name) => {
                         setEditingAccountId(null);
-                        notify(
-                          `Le compte « ${name} » a été modifié.`,
-                        );
+                        notify(`Le compte « ${name} » a été modifié.`);
                         reload();
                       }}
                     />
@@ -266,7 +293,6 @@ export function AccountsPage() {
                         disabled={editingAccountId !== null}
                         aria-label={`Modifier le compte ${account.name}`}
                         onClick={() => {
-
                           setEditingAccountId(account.id);
                         }}
                       >
@@ -305,8 +331,7 @@ export function AccountsPage() {
             </Button>
 
             <span className="text-sm text-muted-foreground">
-              Page {page} sur{" "}
-              {Math.max(1, state.data.pagination.totalPages)}
+              Page {page} sur {Math.max(1, state.data.pagination.totalPages)}
             </span>
 
             <Button

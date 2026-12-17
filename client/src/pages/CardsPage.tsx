@@ -1,3 +1,4 @@
+import { cycleDate } from "@/features/cards/cycle";
 import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
@@ -349,8 +350,8 @@ export function CardsPage() {
               </strong>
             </div>
             <div>
-              <small>Prochaine échéance</small>
-              <strong>{next?.nextDueDate ?? "Aucune"}</strong>
+              <small>{current.type==="CREDIT" ? "Prochain paiement du crédit" : "Prochaine opération prévue"}</small>
+              <strong>{!account ? "…" : current.type==="CREDIT" ? cycleDate(account.nextPayment) : next ? cycleDate(next.nextDueDate) : "Aucune"}</strong>
             </div>
           </div>
         )}

@@ -14,6 +14,7 @@ import {
 } from "./transfers-api";
 
 interface Props {
+  initialSourceId?: string;
   onCreated: (transfer: Transfer) => void;
   onCancel: () => void;
 }
@@ -31,7 +32,7 @@ function localNow() {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function CreateTransferForm({ onCreated, onCancel }: Props) {
+export function CreateTransferForm({ onCreated, onCancel, initialSourceId = "" }: Props) {
   const [accounts, setAccounts] = useState<TransferAccount[] | null>(null);
   const [sourceId, setSourceId] = useState("");
   const [destinationId, setDestinationId] = useState("");
@@ -48,6 +49,10 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
       try {
         const data = await fetchTransferOptions(controller.signal);
         if (controller.signal.aborted) return;
+        if(initialSourceId && !data.accounts.some(account=>account.id===initialSourceId)){
+          setLoadError("Ce compte ne peut plus émettre de virement.");
+          return;
+        }
         setAccounts(data.accounts);
         const firstSource = data.accounts.find((item) =>
           data.accounts.some(
@@ -55,7 +60,10 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
               other.id !== item.id && other.currencyCode === item.currencyCode,
           ),
         );
-        setSourceId(firstSource?.id ?? data.accounts[0]?.id ?? "");
+        const id = initialSourceId || firstSource?.id || data.accounts[0]?.id || "";
+        setSourceId(id);
+        const currency = data.accounts.find(a=>a.id===id)?.currencyCode;
+        setDestinationId(data.accounts.find(a=>a.id!==id && a.currencyCode===currency)?.id ?? "");
       } catch (cause) {
         if (!controller.signal.aborted)
           setLoadError(
@@ -67,7 +75,7 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [initialSourceId]);
 
   const source = accounts?.find((item) => item.id === sourceId);
   const destinations = accounts?.filter((item) => item.id !== sourceId) ?? [];
@@ -238,6 +246,7 @@ export function CreateTransferForm({ onCreated, onCancel }: Props) {
                 Compte à débiter
                 <select
                   value={sourceId}
+                  disabled={!!initialSourceId}
                   required
                   onChange={(event) => {
                     setSourceId(event.target.value);

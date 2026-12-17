@@ -23,6 +23,8 @@ type Account = {
   limit: string | null;
   due: number | null;
   closing: number | null;
+  nextPayment: string | null;
+  nextClosing: string | null;
 };
 type Base = {
   id: string;

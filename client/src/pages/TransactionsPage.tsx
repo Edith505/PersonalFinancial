@@ -55,18 +55,22 @@ const utcDateFormatter = new Intl.DateTimeFormat("fr-CA", {
 
 export function TransactionsPage() {
   const [searchParams] = useSearchParams();
+  const initialAccount = searchParams.get("accountId") ?? "";
   const paymentCardId = searchParams.get("paymentCardId") ?? undefined;
   return (
     <TransactionsView
-      key={paymentCardId === undefined ? "all" : `card:${paymentCardId}`}
+      key={JSON.stringify([paymentCardId, initialAccount])}
+      initialAccount={initialAccount}
       paymentCardId={paymentCardId}
     />
   );
 }
 
 function TransactionsView({
+  initialAccount,
   paymentCardId,
 }: {
+  initialAccount: string;
   paymentCardId: string | undefined;
 }) {
   const isCardView = paymentCardId !== undefined;
@@ -74,7 +78,7 @@ function TransactionsView({
   const [filter, setFilter] = useState<TransactionFilter>(
     isCardView ? "EXPENSE" : "ALL",
   );
-  const [accountId, setAccountId] = useState("");
+  const [accountId, setAccountId] = useState(initialAccount);
   const [search, find] = useState("");
   const [draft, setDraft] = useState("");
   const [sort, setSort] = useState<TransactionSort>("recent");
@@ -262,6 +266,7 @@ function TransactionsView({
         </div>
       )}
 
+      {initialAccount && <Link to="/accounts" className="inline-flex text-sm font-medium underline">Retour aux comptes</Link>}
       {showForm && (
         <CreateTransactionForm
           initialType={filter === "INCOME" ? "INCOME" : "EXPENSE"}

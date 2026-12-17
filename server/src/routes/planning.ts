@@ -67,6 +67,12 @@ const command = z.discriminatedUnion("op", [
     minimum: money.optional(),
     due: date.optional(),
   }),
+  z.strictObject({
+    op: z.literal("repayCard"),
+    id,
+    accountId: id,
+    amount: money,
+  }),
   z.strictObject({ op: z.literal("pay"), id, accountId: id, amount: money }),
   z.strictObject({
     op: z.literal("schedule"),
@@ -94,6 +100,21 @@ const command = z.discriminatedUnion("op", [
     action: z.enum(["POSTED", "SKIPPED", "CANCELLED"]),
   }),
 ]);
+// Jour contractuel du cycle, sans déduire un montant de relevé.
+export function nextCycleDay(day: number | null, today: Date) {
+  if (day === null) return null;
+  const year = today.getUTCFullYear(),
+    month = today.getUTCMonth();
+  const at = (m: number) => {
+    const last = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, m, Math.min(last, day)))
+      .toISOString()
+      .slice(0, 10);
+  };
+  const current = at(month);
+  return current < today.toISOString().slice(0, 10) ? at(month + 1) : current;
+}
+
 export function advance(start: string, due: string, frequency: string) {
   if (frequency === "ONCE") return null;
   const d = new Date(due);
@@ -239,11 +260,30 @@ planning.post("/planning", async (req, res) => {
         },
       });
       await audit("DEBT", d.id);
-    } else if (v.op === "pay") {
-      const d = await tx.debt.findFirst({ where: { userId, id: v.id } });
-      check(d, "Dette indisponible.");
+    } else if (v.op === "pay" || v.op === "repayCard") {
+      const card =
+        v.op === "repayCard"
+          ? await tx.paymentCard.findFirst({
+              where: { userId, id: v.id, type: "CREDIT" },
+              select: { linkedAccountId: true },
+            })
+          : null;
+      if (v.op === "repayCard") check(card, "Carte de crédit indisponible.");
+      const d = await tx.debt.findFirst({
+        where: {
+          userId,
+          ...(card ? { linkedAccountId: card.linkedAccountId } : { id: v.id }),
+        },
+      });
+      const destination = card?.linkedAccountId ?? d?.linkedAccountId;
+      check(destination, "Dette indisponible.");
       const a = await active(tx, userId, v.accountId),
-        b = await active(tx, userId, d.linkedAccountId);
+        b = await active(tx, userId, destination);
+      if (card)
+        check(
+          b.type === "CREDIT" && !["CREDIT", "LIABILITY"].includes(a.type),
+          "Choisissez un compte de financement hors crédit et dette.",
+        );
       check(
         a.id !== b.id && a.currencyCode === b.currencyCode,
         "Choisissez un autre compte de même devise.",
@@ -266,21 +306,23 @@ planning.post("/planning", async (req, res) => {
           postedAt: now,
           status: "POSTED",
           exchangeRate: "1",
-          description: d.name,
-        },
-      });
-      const p = await tx.debtPayment.create({
-        data: {
-          userId,
-          debtId: d.id,
-          transferId: t.id,
-          accountId: b.id,
-          currencyCode: b.currencyCode,
-          principalAmountMinor: v.amount,
+          description: d?.name ?? "Remboursement de carte",
         },
       });
       await audit("TRANSFER", t.id);
-      await audit("DEBT_PAYMENT", p.id);
+      if (d) {
+        const p = await tx.debtPayment.create({
+          data: {
+            userId,
+            debtId: d.id,
+            transferId: t.id,
+            accountId: b.id,
+            currencyCode: b.currencyCode,
+            principalAmountMinor: v.amount,
+          },
+        });
+        await audit("DEBT_PAYMENT", p.id);
+      }
     } else if (v.op === "schedule") {
       const a = await active(tx, userId, v.accountId);
       const c = await tx.category.findFirst({
@@ -398,12 +440,8 @@ planning.get("/planning", async (_, res) => {
     where: { userId },
     include: { currency: true, financialProfile: { select: { name: true } } },
   });
-  const balances = await getAccountBalances(
-    prisma,
-    userId,
-    accounts,
-    new Date(),
-  );
+  const asOf = new Date();
+  const balances = await getAccountBalances(prisma, userId, accounts, asOf);
   const reserves = await prisma.goalContribution.groupBy({
     by: ["accountId", "financialGoalId"],
     where: { userId },
@@ -469,6 +507,8 @@ planning.get("/planning", async (_, res) => {
       reserved: total(reserves.filter((r) => r.accountId === a.id)),
       limit: a.creditLimitMinor,
       due: a.paymentDueDay,
+      nextPayment: nextCycleDay(a.paymentDueDay, asOf),
+      nextClosing: nextCycleDay(a.statementClosingDay, asOf),
       closing: a.statementClosingDay,
     })),
     projects: projects.map((p) => ({

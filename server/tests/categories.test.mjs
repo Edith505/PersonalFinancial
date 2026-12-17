@@ -500,24 +500,120 @@ test("API des categories sur une base temporaire", async (t) => {
         await call("dashboard?currencyCode=CAD&accountId=" + accountId);
       },
     );
+    await t.test(
+      "cycle de crédit, fins de mois et changement d’année",
+      async () => {
+        const { nextCycleDay } = await import(moduleUrl("routes/planning.js"));
+        assert.equal(nextCycleDay(null, new Date()), null);
+        assert.equal(
+          nextCycleDay(31, new Date("2028-02-29T21:00Z")),
+          "2028-02-29",
+        );
+        assert.equal(nextCycleDay(30, new Date("2027-01-31")), "2027-02-28");
+        assert.equal(nextCycleDay(5, new Date("2026-12-06")), "2027-01-05");
+      },
+    );
+    await t.test(
+      "achat et règlement de carte sans seconde dépense",
+      async () => {
+        const card = {
+          linkedAccountId: credit,
+          nickname: "Test crédit",
+          cardholderName: "Test",
+          type: "CREDIT",
+          brand: "VISA",
+          last4: "0033",
+        };
+        await call("cards", { ...card, linkedAccountId: accountId }, 409);
+        await call("cards", { ...card, type: "DEBIT" }, 409);
+        await call("cards", { ...card, type: "PREPAID" }, 409);
+        await call(
+          "cards",
+          { ...card, type: "PREPAID", linkedAccountId: savings },
+          201,
+        );
+        const { item } = await call("cards", card, 201);
+        const initial = BigInt(await balance(credit));
+        const count = (await report()).length;
+        await call(
+          "transactions",
+          {
+            accountId: credit,
+            financialProfileId,
+            categoryId,
+            type: "EXPENSE",
+            description: "Achat carte",
+            transactionDate: date,
+            amountMinor: "125",
+            paymentCardId: item.id,
+            status: "POSTED",
+          },
+          201,
+        );
+        assert.equal((await report()).length, count + 1);
+        assert.equal(BigInt(await balance(credit)), initial - 125n);
+        const payment = {
+          op: "repayCard",
+          id: item.id,
+          accountId,
+          amount: "125",
+        };
+        await plan({ ...payment, amount: "9999999" }, 409);
+        await plan({ ...payment, accountId: foreign }, 409);
+        await plan({ ...payment, id: "introuvable" }, 409);
+        await plan(payment);
+        assert.equal(BigInt(await balance(credit)), initial);
+        assert.equal((await report()).length, count + 1);
+        assert.equal(
+          (await call("transactions?paymentCardId=" + item.id)).pagination
+            .total,
+          1,
+        );
+        assert.equal((await call("planning")).debts[0].paid, "425");
+        const history = await call("transfers?accountId=" + credit);
+        assert.ok(
+          history.items.some(
+            (t) =>
+              t.destinationAccount.id === credit &&
+              t.destinationAmountMinor === "125",
+          ),
+        );
+      },
+    );
     await t.test("tri stable des transactions avant pagination", async () => {
       await call("transactions?sort=unknown", undefined, 400);
-      for (const sort of ["highest", "lowest", "oldest", "recent", "description"]) {
+      for (const sort of [
+        "highest",
+        "lowest",
+        "oldest",
+        "recent",
+        "description",
+      ]) {
         const query = "transactions?sort=" + sort;
         const { items } = await call(query + "&pageSize=100");
         assert.ok(items.length > 1);
         for (let i = 1; i < items.length; i++) {
-          const a = items[i-1], b = items[i];
+          const a = items[i - 1],
+            b = items[i];
           if (sort === "highest" || sort === "lowest") {
             assert.ok(a.currencyCode <= b.currencyCode);
             if (a.currencyCode === b.currencyCode) {
               const diff = BigInt(a.amountMinor) - BigInt(b.amountMinor);
               assert.ok(sort === "highest" ? diff >= 0n : diff <= 0n);
             }
-          } else if (sort === "description") assert.ok(a.description <= b.description);
-          else assert.ok(sort === "oldest" ? a.transactionDate <= b.transactionDate : a.transactionDate >= b.transactionDate);
+          } else if (sort === "description")
+            assert.ok(a.description <= b.description);
+          else
+            assert.ok(
+              sort === "oldest"
+                ? a.transactionDate <= b.transactionDate
+                : a.transactionDate >= b.transactionDate,
+            );
         }
-        assert.equal((await call(query + "&pageSize=1&page=2")).items[0].id, items[1].id);
+        assert.equal(
+          (await call(query + "&pageSize=1&page=2")).items[0].id,
+          items[1].id,
+        );
       }
     });
     await t.test("isolation, rotation, révocation et déconnexion", async () => {
@@ -532,7 +628,10 @@ test("API des categories sur une base temporaire", async (t) => {
       ).json();
       assert.equal(list.items.length, 1);
       assert.equal(list.items[0].name, "Alimentation");
-      const foreign = await fetch(root + "transactions?balanceAccountId=" + accountId, {headers:{Cookie:second}});
+      const foreign = await fetch(
+        root + "transactions?balanceAccountId=" + accountId,
+        { headers: { Cookie: second } },
+      );
       assert.equal((await foreign.json()).balance, null);
       const denied = await fetch(root + "accounts/" + accountId, {
         method: "PATCH",
