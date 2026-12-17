@@ -23,6 +23,7 @@ export function Topbar({ menuOpen, onToggleMenu }: TopbarProps) {
             className="shrink-0 lg:hidden"
             aria-label="Menu principal"
             aria-expanded={menuOpen}
+            aria-haspopup="dialog"
             aria-controls="mobile-navigation"
             onClick={onToggleMenu}
           >
