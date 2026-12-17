@@ -353,6 +353,8 @@ test("API des categories sur une base temporaire", async (t) => {
       (await call("reports?from=" + day + "&to=" + day + "&currencyCode=CAD"))
         .rows;
     const plan = (body, status) => call("planning", body, status);
+    const forecast = (currency = "CAD") =>
+      call("budgets/forecast?month=" + month + "&currencyCode=" + currency);
     await t.test("épargne réservée et isolation des profils", async () => {
       const goal = {
         op: "goal",
@@ -371,9 +373,15 @@ test("API des categories sur une base temporaire", async (t) => {
         amount: "1500",
         release: false,
       };
+      const prior = await forecast();
       await plan(op);
+      assert.equal(
+        BigInt((await forecast()).available),
+        BigInt(prior.available) - 1500n,
+      );
       await plan(op, 409);
       await plan({ ...op, release: true });
+      assert.deepEqual(await forecast(), prior);
       assert.equal((await call("planning")).goals[0].saved, "0");
       assert.equal(await balance(savings), "2000");
     });
@@ -428,7 +436,10 @@ test("API des categories sur une base temporaire", async (t) => {
         });
         const id = (await call("planning")).debts[0].id;
         await plan({ op: "pay", id, accountId, amount: "501" }, 409);
+        const prior = await forecast();
         await plan({ op: "pay", id, accountId, amount: "300" });
+        assert.equal((await forecast()).available, prior.available);
+        assert.equal((await forecast()).obligations, "-200");
         assert.equal(await balance(credit), "-200");
         assert.equal(await balance(accountId), "9700");
         assert.deepEqual(await report(), []);
@@ -452,6 +463,7 @@ test("API des categories sur une base temporaire", async (t) => {
           201,
         );
         assert.equal(item.postedAt, null);
+        assert.equal((await forecast()).expenses, "100");
         assert.deepEqual(await report(), []);
         assert.equal(await balance(accountId), "9700");
         await call(
@@ -469,6 +481,7 @@ test("API des categories sur une base temporaire", async (t) => {
         await call(route, { ...data, status: "PENDING" }, 409, "PUT");
         await call(route, { ...data, accountId: savings }, 409, "PUT");
         assert.equal(await balance(accountId), "9450");
+        assert.equal((await forecast()).expenses, "0");
         const selected = await call("transactions?accountId=" + accountId);
         assert.equal(selected.balance.balanceMinor, "9450");
         assert.equal(
@@ -735,6 +748,82 @@ test("API des categories sur une base temporaire", async (t) => {
           items[1].id,
         );
       }
+    });
+    await t.test("comparaison mensuelle et prévision par devise", async () => {
+      const start = new Date(month + "-01");
+      start.setUTCMonth(start.getUTCMonth() - 1);
+      const input = {
+        accountId,
+        financialProfileId,
+        categoryId,
+        type: "EXPENSE",
+        description: "Comparaison",
+        amountMinor: "725",
+        status: "POSTED",
+        transactionDate: start.toISOString(),
+      };
+      await call("transactions", input, 201);
+      const budget = (await call("budgets?month=" + month)).items[0];
+      assert.equal(budget.items[0].previousSpentMinor, "725");
+      assert.equal(budget.totals.previousCoveredSpentMinor, "725");
+      const before = await forecast();
+      await prisma.scheduledTransaction.create({
+        data: {
+          userId: ownerId,
+          financialProfileId,
+          accountId,
+          categoryId,
+          type: "EXPENSE",
+          description: "Test",
+          currencyCode: "CAD",
+          amountMinor: 120n,
+          startDate: start.toISOString().slice(0, 10),
+          nextDueDate: start.toISOString().slice(0, 10),
+          frequency: "MONTHLY",
+          timeZone: "UTC",
+        },
+      });
+      const transfer = {
+        userId: ownerId,
+        sourceAccountId: accountId,
+        sourceCurrencyCode: "CAD",
+        sourceAmountMinor: 50n,
+        destinationAccountId: savings,
+        destinationCurrencyCode: "CAD",
+        destinationAmountMinor: 50n,
+        exchangeRate: "1",
+        transferDate: new Date(date),
+      };
+      await prisma.transfer.create({ data: transfer });
+      assert.equal(
+        BigInt((await forecast()).available),
+        BigInt(before.available) - 240n,
+      );
+      const mga = await prisma.financialAccount.findFirstOrThrow({
+        where: { userId: ownerId, currencyCode: "MGA" },
+      });
+      await prisma.transfer.create({
+        data: {
+          ...transfer,
+          destinationAccountId: mga.id,
+          destinationCurrencyCode: "MGA",
+          destinationAmountMinor: 500n,
+          exchangeRate: "10",
+        },
+      });
+      assert.equal((await forecast("MGA")).netTransfers, "500");
+      assert.equal((await forecast()).netTransfers, "-50");
+      assert.equal(
+        (
+          await call(
+            "budgets/forecast?month=" +
+              month +
+              "&currencyCode=CAD&financialProfileId=" +
+              other.id,
+          )
+        ).accountCount,
+        0,
+      );
     });
     await t.test("isolation, rotation, révocation et déconnexion", async () => {
       const other = await post(

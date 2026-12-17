@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { copyBudgetPeriodController, createBudgetController, getBudgetOptionsController, listBudgetsController, updateBudgetLimitsController } from "../controllers/budget.controller.js";
+import { forecastController, copyBudgetPeriodController, createBudgetController, getBudgetOptionsController, listBudgetsController, updateBudgetLimitsController } from "../controllers/budget.controller.js";
 
 export const budgetRouter = Router();
+budgetRouter.get("/forecast", forecastController);
 budgetRouter.get("/options", getBudgetOptionsController);
 budgetRouter.get("/", listBudgetsController);
 budgetRouter.post("/", createBudgetController);

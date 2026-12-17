@@ -1,3 +1,5 @@
+import { BudgetForecast } from "@/features/budgets/BudgetForecast";
+import { TriangleAlert } from "lucide-react";
 import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
@@ -11,10 +13,17 @@ import { fetchBudgets, type Budget, type BudgetsResponse } from "@/features/budg
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "success"; data: BudgetsResponse };
 const monthFormatter = new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
 
-function BudgetCard({ budget, onUpdated, onCopied }: { budget: Budget; onUpdated: (budget: Budget) => void; onCopied: (budget: Budget) => void }) {
+function BudgetCard({ budget, compare, onUpdated, onCopied }: { budget: Budget; compare: boolean; onUpdated: (budget: Budget) => void; onCopied: (budget: Budget) => void }) {
   const [editing, setEditing] = useState(false);
   const [copying, setCopying] = useState(false);
   const money = (value: string) => formatMoney(value, budget.minorUnit, budget.currencyCode);
+  const over = budget.items.filter(item=>item.isOverBudget);
+  const previous = new Date(budget.period.startDate);
+  previous.setUTCMonth(previous.getUTCMonth()-1);
+  const comparison=(current:string,prior:string)=>{
+    const delta=BigInt(current)-BigInt(prior);
+    return <span className="text-sm text-muted-foreground">{monthFormatter.format(previous)} · {money(prior)} ({delta===0n?"stable":(delta>0n?"+":"")+money(delta.toString())})</span>
+  };
   const remaining = BigInt(budget.totals.remainingMinor);
   return <article className="min-w-0 space-y-5 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm">
     <header className="flex flex-wrap items-start justify-between gap-3">
@@ -28,6 +37,8 @@ function BudgetCard({ budget, onUpdated, onCopied }: { budget: Budget; onUpdated
       <div><dt className="text-sm text-muted-foreground">Dépensé dans ces catégories</dt><dd className="mt-1 break-words text-lg font-semibold tabular-nums">{money(budget.totals.coveredSpentMinor)}</dd></div>
       <div><dt className="text-sm text-muted-foreground">{remaining < 0n ? "Dépassement global" : "Reste dans ces plafonds"}</dt><dd className={`mt-1 break-words text-lg font-semibold tabular-nums ${remaining < 0n ? "text-red-700 dark:text-red-400" : ""}`}>{money((remaining < 0n ? -remaining : remaining).toString())}</dd></div>
     </dl>
+    {over.length>0 && <p role="status" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 dark:bg-red-950/50 dark:text-red-300"><TriangleAlert className="mr-2 inline size-4" aria-hidden />Plafond dépassé pour {over.map(i=>i.category.name).join(", ")}.</p>}
+    {compare && <div className="text-sm"><p className="font-medium">Dépenses des mêmes catégories le mois précédent</p>{comparison(budget.totals.coveredSpentMinor,budget.totals.previousCoveredSpentMinor)}<p className="text-xs text-muted-foreground">Écart entre les dépenses comptabilisées du mois choisi et le mois précédent complet.</p></div>}
     <ul className="space-y-4">{budget.items.map((item) => {
       const planned = BigInt(item.plannedMinor);
       const spent = BigInt(item.spentMinor);
@@ -40,6 +51,7 @@ function BudgetCard({ budget, onUpdated, onCopied }: { budget: Budget; onUpdated
         </div>
         <progress max={100} value={percent} aria-label={`Plafond utilisé pour ${item.category.name}`} aria-valuetext={`${money(item.spentMinor)} dépensés pour un plafond de ${money(item.plannedMinor)}`} className={`block h-2 w-full ${item.isOverBudget ? "accent-red-600" : "accent-blue-600"}`} />
         <p className={`text-sm ${item.isOverBudget ? "text-red-700 dark:text-red-400" : "text-muted-foreground"}`}>{item.isOverBudget ? `Dépassement : ${money((-BigInt(item.remainingMinor)).toString())}` : `Reste : ${money(item.remainingMinor)}`}</p>
+        {compare && comparison(item.spentMinor,item.previousSpentMinor)}
       </li>;
     })}</ul>
     <div className="space-y-2 border-t pt-4 text-sm">
@@ -58,11 +70,14 @@ function BudgetCard({ budget, onUpdated, onCopied }: { budget: Budget; onUpdated
 }
 
 export function BudgetsPage() {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [initialMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(initialMonth);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [state, setState] = useState<LoadState>({ status: "loading" });
+
+  const currentMonth = state.status === 'success' ? state.data.asOf.slice(0, 7) : initialMonth;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,11 +117,12 @@ export function BudgetsPage() {
       }} className="ml-2 rounded-lg border border-input bg-background px-3 py-2 text-foreground" />
     </label>
     <p className="text-sm text-muted-foreground">Seules les dépenses comptabilisées sont incluses. Les virements et opérations annulées sont exclus. Les budgets peuvent couvrir les mêmes dépenses : leurs totaux ne doivent pas être additionnés entre eux.</p>
+    {month >= currentMonth && <BudgetForecast month={month} refresh={String(refreshKey)}/>}
     {state.status === "loading" && <p role="status" className="rounded-2xl border bg-card p-8 text-muted-foreground">Chargement des budgets…</p>}
     {state.status === "error" && <div className="rounded-2xl border border-destructive/40 bg-card p-6"><p role="alert" className="text-destructive">{state.message}</p><Button type="button" variant="outline" onClick={reload} className="mt-4">Réessayer</Button></div>}
     {state.status === "success" && <>
       <p role="status" className="text-sm text-muted-foreground">{state.data.pagination.total} budget(s) pour ce mois. Périodes en UTC.</p>
-      {state.data.items.length === 0 ? <div className="rounded-2xl border bg-card p-8"><h2 className="text-lg font-semibold">Aucun budget sur cette page</h2><p className="mt-2 text-muted-foreground">Choisissez un autre mois ou créez un budget.</p></div> : <div className="grid items-start gap-6 xl:grid-cols-2">{state.data.items.map((budget) => <BudgetCard key={budget.periodId} budget={budget} onUpdated={(updated) => { notify(`Les plafonds du budget « ${updated.name} » ont été modifiés.`); reload(); }} onCopied={(created) => { setMonth(created.period.month); setPage(1); notify(`Le budget « ${created.name} » a été reconduit pour ${created.period.month}.`); reload(); }} />)}</div>}
+      {state.data.items.length === 0 ? <div className="rounded-2xl border bg-card p-8"><h2 className="text-lg font-semibold">Aucun budget sur cette page</h2><p className="mt-2 text-muted-foreground">Choisissez un autre mois ou créez un budget.</p></div> : <div className="grid items-start gap-6 xl:grid-cols-2">{state.data.items.map((budget) => <BudgetCard compare={month <= currentMonth} key={budget.periodId} budget={budget} onUpdated={(updated) => { notify(`Les plafonds du budget « ${updated.name} » ont été modifiés.`); reload(); }} onCopied={(created) => { setMonth(created.period.month); setPage(1); notify(`Le budget « ${created.name} » a été reconduit pour ${created.period.month}.`); reload(); }} />)}</div>}
       <nav aria-label="Pagination des budgets" className="flex flex-wrap items-center justify-between gap-4">
         <Button type="button" variant="outline" disabled={page <= 1} onClick={() => changePage(page - 1)}>Précédent</Button>
         <span className="text-sm text-muted-foreground">Page {page} sur {Math.max(1, state.data.pagination.totalPages)}</span>

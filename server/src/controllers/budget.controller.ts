@@ -1,3 +1,4 @@
+import { forecast } from "../services/forecast.service.js";
 import type { RequestHandler } from "express";
 import { getCurrentUserId } from "../services/currentUser.service.js";
 import { copyBudgetPeriod, createBudget, getBudgetOptions, listBudgets, updateBudgetLimits } from "../services/budget.service.js";
@@ -50,4 +51,12 @@ export const createBudgetController: RequestHandler = async (request, response, 
     const budget = await createBudget(userId, result.data);
     response.status(201).json({ item: budget });
   } catch (error) { next(error); }
+};
+const forecastQuery = listBudgetsQuerySchema.omit({page:true,pageSize:true}).required({month:true,currencyCode:true});
+export const forecastController: RequestHandler = async (request,response,next) => {
+  try {
+    const query = forecastQuery.safeParse(request.query);
+    if (!query.success) throw new AppError(400,"INVALID_QUERY","Choisissez un mois et une devise valides.");
+    response.json(await forecast(await getCurrentUserId(), query.data));
+  } catch(error){next(error);}
 };

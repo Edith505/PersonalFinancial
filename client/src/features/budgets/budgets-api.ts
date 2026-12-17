@@ -10,12 +10,14 @@ export interface Budget {
   financialProfile: { id: string; name: string } | null;
   period: { month: string; startDate: string; endDateExclusive: string; timeZone: string };
   totals: {
+    previousCoveredSpentMinor: string;
     plannedMinor: string; coveredSpentMinor: string; remainingMinor: string;
     unbudgetedSpentMinor: string; totalExpensesMinor: string;
   };
   items: Array<{
     id: string;
     category: { id: string; name: string };
+    previousSpentMinor: string;
     plannedMinor: string; spentMinor: string; remainingMinor: string;
     isOverBudget: boolean;
   }>;

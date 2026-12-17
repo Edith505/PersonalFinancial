@@ -1,3 +1,4 @@
+import { advance } from "../services/calendar.js";
 import { checkSubCategory } from "../services/category.service.js";
 import { Router } from "express";
 import { z } from "zod";
@@ -117,24 +118,7 @@ export function nextCycleDay(day: number | null, today: Date) {
   return current < today.toISOString().slice(0, 10) ? at(month + 1) : current;
 }
 
-export function advance(start: string, due: string, frequency: string) {
-  if (frequency === "ONCE") return null;
-  const d = new Date(due);
-  if (frequency === "WEEKLY" || frequency === "BIWEEKLY")
-    d.setUTCDate(d.getUTCDate() + (frequency === "WEEKLY" ? 7 : 14));
-  else {
-    d.setUTCMonth(
-      d.getUTCMonth() +
-        (frequency === "YEARLY" ? 12 : frequency === "QUARTERLY" ? 3 : 1),
-      1,
-    );
-    const last = new Date(
-      Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-    d.setUTCDate(Math.min(last, Number(start.slice(-2))));
-  }
-  return d.toISOString().slice(0, 10);
-}
+export { advance } from "../services/calendar.js";
 type Tx = Prisma.TransactionClient;
 async function active(tx: Tx, userId: string, id: string) {
   const a = await tx.financialAccount.findFirst({

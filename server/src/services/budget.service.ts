@@ -140,7 +140,7 @@ export async function updateBudgetLimits(
 }
 
 async function summarizePeriod(tx: Prisma.TransactionClient, userId: string, period: SelectedPeriod, asOf: Date) {
-  const totals = await tx.transaction.groupBy({
+  const expenses = (start: Date, end: Date) => tx.transaction.groupBy({
     by: ["categoryId"],
     where: {
       userId,
@@ -149,24 +149,33 @@ async function summarizePeriod(tx: Prisma.TransactionClient, userId: string, per
       currencyCode: period.budget.currencyCode,
       ...(period.budget.financialProfileId ? { financialProfileId: period.budget.financialProfileId } : {}),
       transactionDate: {
-        gte: new Date(`${period.startDate}T00:00:00Z`),
-        lt: new Date(`${period.endDate}T00:00:00Z`),
+        gte: start,
+        lt: end,
         lte: asOf,
       },
     },
     _sum: { amountMinor: true },
   });
+  const start = new Date(period.startDate);
+  const prior = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 1, 1));
+  const totals = await expenses(start, new Date(period.endDate));
+  const previous = await expenses(prior, start);
+  const previousByCategory = new Map(previous.map(item => [item.categoryId, item._sum.amountMinor ?? 0n]));
+  let previousCovered = 0n;
   const spentByCategory = new Map(totals.map((item) => [item.categoryId, item._sum.amountMinor ?? 0n]));
   let plannedMinor = 0n;
   let coveredSpentMinor = 0n;
   const items = period.items.map((item) => {
     const spent = spentByCategory.get(item.category.id) ?? 0n;
+    const previousSpent = previousByCategory.get(item.category.id) ?? 0n;
+    previousCovered += previousSpent;
     plannedMinor += item.amountMinor;
     coveredSpentMinor += spent;
     return {
       id: item.id,
       category: item.category,
       plannedMinor: item.amountMinor.toString(),
+      previousSpentMinor: previousSpent.toString(),
       spentMinor: spent.toString(),
       remainingMinor: (item.amountMinor - spent).toString(),
       isOverBudget: spent > item.amountMinor,
@@ -185,6 +194,7 @@ async function summarizePeriod(tx: Prisma.TransactionClient, userId: string, per
     period: { month: period.startDate.slice(0, 7), startDate: period.startDate, endDateExclusive: period.endDate, timeZone: period.timeZone },
     totals: {
       plannedMinor: plannedMinor.toString(),
+      previousCoveredSpentMinor: previousCovered.toString(),
       coveredSpentMinor: coveredSpentMinor.toString(),
       remainingMinor: (plannedMinor - coveredSpentMinor).toString(),
       unbudgetedSpentMinor: (totalExpensesMinor - coveredSpentMinor).toString(),
