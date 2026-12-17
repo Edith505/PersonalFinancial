@@ -1,0 +1,50 @@
+.ft-results[inert] {
+  visibility: hidden;
+}
+.ft-amount {
+  display: inline-block;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .ft-balance,
+  .ft-metric {
+    animation: ft-reveal 220ms ease-out backwards;
+  }
+  .ft-metric:nth-child(1) {
+    animation-delay: 35ms;
+  }
+  .ft-metric:nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .ft-metric:nth-child(3) {
+    animation-delay: 105ms;
+  }
+  .ft-metric:nth-child(4) {
+    animation-delay: 140ms;
+  }
+  .ft-amount {
+    animation: ft-value 240ms ease-out;
+  }
+  .ft-progress {
+    transition: transform 350ms ease-out;
+    animation: ft-grow 350ms ease-out;
+  }
+}
+@keyframes ft-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ft-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes ft-value {
+  from {
+    opacity: 0.55;
+    transform: translateY(3px);
+  }
+}

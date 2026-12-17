@@ -20,25 +20,31 @@ export async function api<T>(
   if (!r.ok) throw new Error(data.error?.message ?? "Opération impossible.");
   return data;
 }
-export function useData<T>(path: string) {
-  const [data, set] = useState<T>(),
-    [error, fail] = useState(""),
-    [n, bump] = useState(0);
+export function useData<T>(path: string, refresh?: string) {
+  const [result, setResult] = useState<{
+    path: string;
+    attempt: number;
+    data?: T;
+    error?: string;
+  }>();
+  const [attempt, bump] = useState(0);
+  const current =
+    result?.path === path && result.attempt === attempt ? result : undefined;
+  const data = current?.data;
+  const error = current?.error;
   useEffect(() => {
     let live = true;
-    set(undefined);
-    fail("");
     api<T>(path)
-      .then((v) => {
-        if (live) set(v);
+      .then((data) => {
+        if (live) setResult({ path, attempt, data });
       })
       .catch((e) => {
-        if (live) fail(e.message);
+        if (live) setResult({ path, attempt, error: e.message });
       });
     return () => {
       live = false;
     };
-  }, [path, n]);
+  }, [path, attempt, refresh]);
   const reload = () => bump((x) => x + 1);
   return {
     data,
