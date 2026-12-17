@@ -1,6 +1,26 @@
 import { NavLink } from "react-router";
 import { navigationItems } from "@/routes/navigation";
 
+const sidebarColors: Record<string, string> = {
+  "/": "text-[#2159ce] dark:text-[#79a8ff]",
+  "/transactions": "text-[#7533be] dark:text-[#bc91ff]",
+  "/categories": "text-[#b02379] dark:text-[#ff87cb]",
+  "/accounts": "text-[#00758d] dark:text-[#55d6f1]",
+  "/profiles": "text-[#946321] dark:text-[#e8b780]",
+  "/cards": "text-[#4642b6] dark:text-[#999bff]",
+  "/budgets": "text-[#906d00] dark:text-[#f8d44f]",
+  "/income": "text-[#087944] dark:text-[#51df95]",
+  "/schedule": "text-[#bc500d] dark:text-[#ffa25e]",
+  "/transfers": "text-[#9a29ac] dark:text-[#e983fb]",
+  "/savings": "text-[#00776c] dark:text-[#42deca]",
+  "/debts": "text-[#c32e3b] dark:text-[#ff8187]",
+  "/goals": "text-[#527810] dark:text-[#b0df56]",
+  "/projects": "text-[#096eaf] dark:text-[#69c3ff]",
+  "/reports": "text-[#923b58] dark:text-[#f2a0af]",
+  "/analytics": "text-[#31782d] dark:text-[#87df75]",
+  "/settings": "text-[#52506c] dark:text-[#d6cef4]",
+};
+
 type SidebarProps = {
   onNavigate?: () => void;
 };
@@ -8,7 +28,7 @@ type SidebarProps = {
 export function Sidebar({ onNavigate }: SidebarProps) {
   return (
     <nav aria-label="Navigation principale" className="space-y-1">
-      {navigationItems.map(({ path, label, icon: Icon, color }) => (
+      {navigationItems.map(({ path, label, icon: Icon }) => (
         <NavLink
           key={path}
           to={path}
@@ -28,9 +48,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         >
           <Icon
             aria-hidden="true"
-            className={`size-5 shrink-0 motion-safe:transition-colors motion-safe:duration-150 ${
-              path === "/settings" ? "text-blue-600 dark:text-blue-400" : color
-            }`}
+            className={`size-5 shrink-0 motion-safe:transition-colors motion-safe:duration-150 ${sidebarColors[path]}`}
           />
           <span>{label}</span>
         </NavLink>
