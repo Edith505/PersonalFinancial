@@ -1,3 +1,4 @@
+import { SubCategories } from "@/features/categories/SubCategories";
 import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useEffect, useState } from "react";
@@ -123,6 +124,7 @@ export function CategoriesPage() {
                   </div>
                   <h2 className="mt-4 break-words text-lg font-semibold">{category.name}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">{category.type === "INCOME" ? "Revenus" : "Dépenses"}</p>
+                  <SubCategories category={category} refresh={reload}/>
                   <EditInfo kind="categories" item={category} done={reload}/>
                 </article>
               ))}

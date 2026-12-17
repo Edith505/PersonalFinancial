@@ -1,3 +1,4 @@
+import { checkSubCategory } from "../services/category.service.js";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../config/database.js";
@@ -79,6 +80,7 @@ const command = z.discriminatedUnion("op", [
     accountId: id,
     financialProfileId: id,
     categoryId: id,
+    subCategoryId: id.optional(),
     paymentCardId: id.optional(),
     description: name,
     amountMinor: money,
@@ -329,6 +331,7 @@ planning.post("/planning", async (req, res) => {
         where: { userId, id: v.categoryId, isActive: true },
       });
       check(c, "Catégorie indisponible.");
+      await checkSubCategory(tx, userId, c.id, v.subCategoryId);
       if (v.paymentCardId)
         check(
           c.type === "EXPENSE" &&
@@ -379,6 +382,7 @@ planning.post("/planning", async (req, res) => {
             })),
           "Profil ou catégorie indisponible.",
         );
+        await checkSubCategory(tx, userId, s.categoryId, s.subCategoryId);
         if (s.paymentCardId)
           check(
             await tx.paymentCard.findFirst({
@@ -397,6 +401,7 @@ planning.post("/planning", async (req, res) => {
             accountId: a.id,
             financialProfileId: s.financialProfileId,
             categoryId: s.categoryId,
+            subCategoryId: s.subCategoryId,
             paymentCardId: s.paymentCardId,
             amountMinor: s.amountMinor,
             currencyCode: s.currencyCode,
@@ -410,7 +415,7 @@ planning.post("/planning", async (req, res) => {
         transactionId = t.id;
         await audit("TRANSACTION", t.id);
       }
-      await tx.scheduledOccurrence.create({
+      const occurrence = await tx.scheduledOccurrence.create({
         data: {
           userId,
           scheduledTransactionId: s.id,
@@ -419,6 +424,7 @@ planning.post("/planning", async (req, res) => {
           transactionId,
         },
       });
+      await audit("SCHEDULED_OCCURRENCE", occurrence.id);
       const next =
         v.action === "CANCELLED"
           ? null
@@ -487,6 +493,8 @@ planning.get("/planning", async (_, res) => {
     where: { userId, isActive: true },
     orderBy: { nextDueDate: "asc" },
     include: {
+      category: { select: { name: true } },
+      subCategory: { select: { name: true } },
       account: { select: { name: true } },
       paymentCard: { select: { nickname: true, last4: true } },
     },
@@ -525,4 +533,43 @@ planning.get("/planning", async (_, res) => {
     })),
     schedules,
   });
+});
+
+planning.get("/planning/history", async (req, res) => {
+  const userId = await getCurrentUserId();
+  const { page } = parse(
+    z.strictObject({
+      page: z.coerce.number().int().min(1).max(100000).default(1),
+    }),
+    req.query,
+  );
+  const where = { userId };
+  const [total, items] = await prisma.$transaction([
+    prisma.scheduledOccurrence.count({ where }),
+    prisma.scheduledOccurrence.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * 10,
+      take: 10,
+      select: {
+        id: true,
+        status: true,
+        dueDate: true,
+        createdAt: true,
+        transactionId: true,
+        scheduledTransaction: {
+          select: {
+            description: true,
+            amountMinor: true,
+            currencyCode: true,
+            type: true,
+            frequency: true,
+            account: { select: { name: true } },
+            paymentCard: { select: { nickname: true, last4: true } },
+          },
+        },
+      },
+    }),
+  ]);
+  res.json({ items, total, pages: Math.ceil(total / 10) });
 });

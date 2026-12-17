@@ -122,7 +122,7 @@ export function Overview({
         </h2>
         {due.slice(0, 5).map((s) => (
           <p key={s.id}>
-            {s.nextDueDate} · {s.description} · {money(s.amountMinor)}
+            {s.nextDueDate} · {s.description} · {s.type==="INCOME"?"Revenu":"Dépense"} de {money(s.amountMinor)}
           </p>
         ))}
         {!due.length && <p>Aucune échéance.</p>}

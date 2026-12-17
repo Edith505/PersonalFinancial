@@ -1,3 +1,5 @@
+import { SubCategoryField } from "@/features/transactions/SubCategoryField";
+import { ScheduleHistory } from "@/features/schedules/ScheduleHistory";
 import { notify } from "@/lib/notify";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useState } from "react";
@@ -63,6 +65,8 @@ export type Plan = {
     minimumPaymentMinor: string | null;
   })[];
   schedules: {
+    category: { name: string };
+    subCategory: { name: string } | null;
     id: string;
     description: string;
     accountId: string;
@@ -144,12 +148,15 @@ export function PlanningPage({ path }: { path: string }) {
         defaultFinancialProfileId: string | null;
       } | null;
     }>("settings");
+  const [selectedCategory, chooseCategory] = useState("");
   const [account, pick] = useState("");
   if (!plan.data) return plan.loading;
   if (!opt.data) return opt.loading;
   if (!settings.data) return settings.loading;
   const { accounts, projects, debts, schedules, goals } = plan.data;
   const { profiles, categories } = opt.data;
+  const scheduleCategory =
+    categories.find((c) => c.id === selectedCategory) ?? categories[0];
   const { currencies, setting } = settings.data;
   const unit = (c: string) =>
     currencies.find((x) => x.code === c)?.minorUnit ??
@@ -177,7 +184,10 @@ export function PlanningPage({ path }: { path: string }) {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-3 text-3xl font-semibold"><ModuleIcon path={path} className="size-7 print:hidden" />{titles[path]}</h1>
+        <h1 className="flex items-center gap-3 text-3xl font-semibold">
+          <ModuleIcon path={path} className="size-7 print:hidden" />
+          {titles[path]}
+        </h1>
         <button
           type="button"
           className="rounded-lg border bg-card px-4 py-2"
@@ -247,6 +257,7 @@ export function PlanningPage({ path }: { path: string }) {
                 accountId: v.account,
                 financialProfileId: v.profile,
                 categoryId: v.category,
+                subCategoryId: v.subCategory || undefined,
                 paymentCardId: v.card || undefined,
                 startDate: v.start,
                 endDate: v.end || undefined,
@@ -353,7 +364,12 @@ export function PlanningPage({ path }: { path: string }) {
               <>
                 <label>
                   Catégorie
-                  <select required name="category">
+                  <select
+                    required
+                    name="category"
+                    value={scheduleCategory?.id ?? ""}
+                    onChange={(e) => chooseCategory(e.target.value)}
+                  >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.type === "INCOME" ? "Revenu" : "Dépense"} · {c.name}
@@ -361,19 +377,22 @@ export function PlanningPage({ path }: { path: string }) {
                     ))}
                   </select>
                 </label>
-                <label>
-                  Carte pour une dépense
-                  <select key={account} name="card">
-                    <option value="">Aucune</option>
-                    {opt.data.accounts
-                      .find((a) => a.id === account)
-                      ?.paymentCards.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nickname} · {c.last4}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                <SubCategoryField category={scheduleCategory} />
+                {scheduleCategory?.type === "EXPENSE" && (
+                  <label>
+                    Carte pour une dépense
+                    <select key={account} name="card">
+                      <option value="">Aucune</option>
+                      {opt.data.accounts
+                        .find((a) => a.id === account)
+                        ?.paymentCards.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nickname} · {c.last4}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   Fréquence
                   <select name="frequency">{options(frequencies)}</select>
@@ -444,6 +463,19 @@ export function PlanningPage({ path }: { path: string }) {
         {schedule &&
           schedules.map((s) => (
             <article className={box} key={s.id}>
+              <span
+                className={
+                  s.nextDueDate < today
+                    ? "rounded-lg px-3 py-1 text-xs font-medium bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200"
+                    : "rounded-lg px-3 py-1 text-xs font-medium bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200"
+                }
+              >
+                {s.nextDueDate < today
+                  ? "En retard"
+                  : s.nextDueDate === today
+                    ? "Aujourd’hui"
+                    : "À venir"}
+              </span>
               <h2>
                 {s.description} · {s.nextDueDate}
               </h2>
@@ -452,6 +484,8 @@ export function PlanningPage({ path }: { path: string }) {
                 {fmt(s.amountMinor, s.currencyCode)}
               </strong>
               <p>
+                {s.category.name}
+                {s.subCategory && " · " + s.subCategory.name} ·{" "}
                 {frequencies[s.frequency]} · {s.account.name}{" "}
                 {s.paymentCard?.nickname}
               </p>
@@ -459,17 +493,31 @@ export function PlanningPage({ path }: { path: string }) {
                 {Object.entries({
                   POSTED: "Comptabiliser",
                   SKIPPED: "Passer",
-                  CANCELLED: "Arrêter la série",
+                  CANCELLED:
+                    s.frequency === "ONCE"
+                      ? "Annuler l’échéance"
+                      : "Arrêter la série",
                 }).map(([action, label]) =>
-                  action === "POSTED" && s.nextDueDate > today ? null : (
+                  (action === "POSTED" && s.nextDueDate > today) ||
+                  (action === "SKIPPED" && s.frequency === "ONCE") ? null : (
                     <Action
                       key={action}
                       label={label}
                       done={done}
                       confirmation={{
                         title: label + " ?",
-                        details: [s.description, s.nextDueDate, fmt(s.amountMinor, s.currencyCode),
-                          action === "CANCELLED" ? "Les prochaines échéances de la série seront arrêtées." : action === "SKIPPED" ? "Cette échéance sera ignorée." : "Cette opération sera inscrite au compte."],
+                        details: [
+                          s.description,
+                          s.nextDueDate,
+                          fmt(s.amountMinor, s.currencyCode),
+                          action === "CANCELLED"
+                            ? s.frequency === "ONCE"
+                              ? "Aucun mouvement ne sera enregistré."
+                              : "Les prochaines échéances de la série seront arrêtées."
+                            : action === "SKIPPED"
+                              ? "Cette échéance sera ignorée."
+                              : "Cette opération sera inscrite au compte.",
+                        ],
                         destructive: action === "CANCELLED",
                       }}
                       save={async () => {
@@ -660,6 +708,7 @@ export function PlanningPage({ path }: { path: string }) {
                 ? schedules
                 : savings
       ).length && <p role="status">Aucun élément pour le moment.</p>}
+      {schedule && <ScheduleHistory fmt={fmt} />}
     </section>
   );
 }

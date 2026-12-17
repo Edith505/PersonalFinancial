@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useState } from "react";
 import {
@@ -159,6 +160,7 @@ export function ReportsPage({
             ? "Analyses"
             : "Rapport financier"}
       </h1>
+      {path==="/income"&&<Link className="inline-flex text-sm font-medium underline print:hidden" to="/transactions?type=INCOME">Consulter ou ajouter un revenu</Link>}
       <form
         className={box + " action print:hidden"}
         onSubmit={(e) => {

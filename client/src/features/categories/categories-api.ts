@@ -3,6 +3,7 @@ export type CategoryType = "INCOME" | "EXPENSE";
 export type CategoryFilter = "ALL" | CategoryType;
 
 export interface Category {
+  subCategories: {id:string; name:string; isActive:boolean}[];
   id: string;
   name: string;
   type: CategoryType;

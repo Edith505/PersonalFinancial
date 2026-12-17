@@ -1,3 +1,5 @@
+import { useData } from "@/lib/api";
+import type { TransactionOptions } from "@/features/transactions/transactions-api";
 import { notify } from "@/lib/notify";
 import {
   ArrowDownLeft,
@@ -55,11 +57,13 @@ const utcDateFormatter = new Intl.DateTimeFormat("fr-CA", {
 
 export function TransactionsPage() {
   const [searchParams] = useSearchParams();
+  const income = searchParams.get("type") === "INCOME";
   const initialAccount = searchParams.get("accountId") ?? "";
   const paymentCardId = searchParams.get("paymentCardId") ?? undefined;
   return (
     <TransactionsView
-      key={JSON.stringify([paymentCardId, initialAccount])}
+      key={JSON.stringify([paymentCardId, initialAccount, income])}
+      income={income}
       initialAccount={initialAccount}
       paymentCardId={paymentCardId}
     />
@@ -67,17 +71,26 @@ export function TransactionsPage() {
 }
 
 function TransactionsView({
+  income,
   initialAccount,
   paymentCardId,
 }: {
   initialAccount: string;
+  income: boolean;
   paymentCardId: string | undefined;
 }) {
   const isCardView = paymentCardId !== undefined;
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<TransactionFilter>(
-    isCardView ? "EXPENSE" : "ALL",
+    isCardView ? "EXPENSE" : income ? "INCOME" : "ALL",
   );
+  const [category, setCategory] = useState("");
+  const [subCategory, setSubCategory] = useState("");
+  const { data: options, loading: optionsLoading } =
+    useData<TransactionOptions>("transactions/options");
+  const available =
+    options?.categories.filter((c) => filter === "ALL" || c.type === filter) ??
+    [];
   const [accountId, setAccountId] = useState(initialAccount);
   const [search, find] = useState("");
   const [draft, setDraft] = useState("");
@@ -106,6 +119,8 @@ function TransactionsView({
     search,
     sort,
     lastAccount,
+    category,
+    subCategory,
   ]);
   const pending = state.request !== request || draft.trim() !== search;
 
@@ -134,6 +149,8 @@ function TransactionsView({
           search,
           sort,
           lastAccount,
+          category,
+          subCategory,
         );
         if (controller.signal.aborted) return;
         const lastPage = Math.max(1, data.pagination.totalPages);
@@ -169,6 +186,8 @@ function TransactionsView({
     search,
     sort,
     lastAccount,
+    category,
+    subCategory,
     request,
   ]);
 
@@ -266,7 +285,14 @@ function TransactionsView({
         </div>
       )}
 
-      {initialAccount && <Link to="/accounts" className="inline-flex text-sm font-medium underline">Retour aux comptes</Link>}
+      {initialAccount && (
+        <Link
+          to="/accounts"
+          className="inline-flex text-sm font-medium underline"
+        >
+          Retour aux comptes
+        </Link>
+      )}
       {showForm && (
         <CreateTransactionForm
           initialType={filter === "INCOME" ? "INCOME" : "EXPENSE"}
@@ -285,6 +311,8 @@ function TransactionsView({
               transaction.type === "ADJUSTMENT" ? "ALL" : transaction.type,
             );
             setAccountId("");
+            setCategory("");
+            setSubCategory("");
             setProfileId("");
             setMonth("");
             setStatus("ALL");
@@ -309,6 +337,8 @@ function TransactionsView({
                 if (filter === item.value) return;
 
                 setFilter(item.value);
+                setCategory("");
+                setSubCategory("");
                 setPage(1);
               }}
             >
@@ -327,7 +357,7 @@ function TransactionsView({
         }}
       >
         <label className="min-w-0 grow basis-64 text-sm font-medium">
-          Description ou commerçant
+          Description, commerçant ou catégorie
           <span className="relative mt-1 block">
             <Search
               size={17}
@@ -371,6 +401,8 @@ function TransactionsView({
             setPage(1);
             setSort("recent");
             setAccountId("");
+            setCategory("");
+            setSubCategory("");
             setProfileId("");
             setLastAccount("");
             setMonth("");
@@ -387,6 +419,8 @@ function TransactionsView({
           Filtres avancés
           <span className="text-muted-foreground">
             {[
+              category,
+              subCategory,
               accountId,
               profileId,
               month,
@@ -394,6 +428,50 @@ function TransactionsView({
             ].filter(Boolean).length || ""}
           </span>
         </summary>
+        {!options ? (
+          optionsLoading
+        ) : (
+          <div className="action grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-2">
+            <label>
+              Catégorie
+              <select
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSubCategory("");
+                  setPage(1);
+                }}
+              >
+                <option value="">Toutes les catégories</option>
+                {available.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {typeLabels[c.type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sous-catégorie
+              <select
+                disabled={!category}
+                value={subCategory}
+                onChange={(e) => {
+                  setSubCategory(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Toutes les sous-catégories</option>
+                {available
+                  .find((c) => c.id === category)
+                  ?.subCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+        )}
         <TransactionScopeFilters
           accountId={accountId}
           profileId={profileId}
@@ -419,7 +497,11 @@ function TransactionsView({
         />
       </details>
       <p className="text-sm text-muted-foreground">
-        {pending && state.status === "success" && <span role="status" className="sr-only">Actualisation des résultats…</span>}
+        {pending && state.status === "success" && (
+          <span role="status" className="sr-only">
+            Actualisation des résultats…
+          </span>
+        )}
         Période et statut · {month || "toutes les dates"} ·{" "}
         {status === "ALL" ? "tous les statuts" : statusLabels[status]}.{" "}
         {month ? "Dates affichées en UTC." : "Dates affichées en heure locale."}
@@ -460,7 +542,9 @@ function TransactionsView({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p role="status" className="text-sm text-muted-foreground">
-              {pending ? "Actualisation des résultats…" : `${state.data.pagination.total} transaction${state.data.pagination.total > 1 ? "s" : ""} pour ce filtre`}
+              {pending
+                ? "Actualisation des résultats…"
+                : `${state.data.pagination.total} transaction${state.data.pagination.total > 1 ? "s" : ""} pour ce filtre`}
             </p>
             {state.data.balance && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-950 dark:bg-blue-950 dark:text-blue-100">
@@ -567,6 +651,8 @@ function TransactionsView({
                           <dt className="text-muted-foreground">Catégorie</dt>
                           <dd className="break-words">
                             {transaction.category?.name ?? "Sans catégorie"}
+                            {transaction.subCategory &&
+                              " · " + transaction.subCategory.name}
                           </dd>
                         </div>
                         <div>

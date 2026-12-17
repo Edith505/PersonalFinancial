@@ -18,6 +18,7 @@ export interface Transaction {
   postedAt: string | null;
   account: { id: string; name: string };
   financialProfile: { id: string; name: string };
+  subCategory: {id:string;name:string} | null;
   category: { id: string; name: string; type: EntryType } | null;
   paymentCard: { id: string; nickname: string; last4: string; isActive: boolean } | null;
 }
@@ -45,8 +46,9 @@ export async function fetchTransactionFilterOptions(signal: AbortSignal): Promis
 }
 
 export interface TransactionOptions {
+  projects: Array<{id:string;name:string;currencyCode:string;financialProfileId:string|null}>;
   profiles: Array<{ id: string; name: string }>;
-  categories: Array<{ id: string; name: string; type: EntryType }>;
+  categories: Array<{ id: string; name: string; type: EntryType; subCategories: {id:string;name:string}[] }>;
   accounts: Array<{
     id: string;
     name: string;
@@ -66,6 +68,7 @@ export interface CreateTransactionPayload {
   projectId?:string;
   financialProfileId: string;
   categoryId: string;
+  subCategoryId?:string;
   type: EntryType;
   description: string;
   merchant?: string;
@@ -115,10 +118,14 @@ export async function fetchTransactions(
   search="",
   sort: TransactionSort = "recent",
   balanceAccountId = "",
+  categoryId = "",
+  subCategoryId = "",
 ): Promise<TransactionsResponse> {
   const query = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (filter !== "ALL") query.set("type", filter);
   query.set("sort", sort);
+  if(categoryId)query.set("categoryId",categoryId);
+  if(subCategoryId)query.set("subCategoryId",subCategoryId);
   if (balanceAccountId) query.set("balanceAccountId",balanceAccountId);
   if(search) query.set("search",search);
   if (paymentCardId !== undefined) query.set("paymentCardId", paymentCardId);
@@ -172,6 +179,7 @@ export async function createTransaction(payload: CreateTransactionPayload): Prom
       TRANSACTION_CARD_NOT_FOUND: "Cette carte n’est pas disponible pour ce compte. Fermez puis rouvrez le formulaire pour actualiser les cartes.",
       TRANSACTION_CARD_INACTIVE: "La carte choisie a été désactivée. Choisissez une autre carte ou enregistrez la dépense sans carte associée.",
       PROFILE_NOT_FOUND: "Le profil choisi n’est plus disponible.",
+      INVALID_SUBCATEGORY:"Sous-catégorie indisponible. Rouvrez le formulaire.",
       CATEGORY_NOT_FOUND: "La catégorie choisie n’est plus disponible.",
       CATEGORY_TYPE_MISMATCH: "Choisissez une catégorie correspondant au type de transaction.",
       INVALID_TRANSACTION_DATE: "La date doit être valide et ne peut pas être dans le futur.",

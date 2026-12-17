@@ -385,6 +385,17 @@ test("API des categories sur une base temporaire", async (t) => {
         transferDate: date,
       };
       await call("transfers", body, 400);
+      const rounded = (
+        await call(
+          "transfers",
+          { ...body, amountMinor: "3", destinationAmountMinor: "2" },
+          201,
+        )
+      ).item;
+      assert.equal(rounded.exchangeRate, "0.666666666666666667");
+      assert.equal(rounded.sourceAmountMinor, "3");
+      assert.equal(rounded.destinationAmountMinor, "2");
+      await call("transfers/" + rounded.id + "/cancel", {}, 200, "PATCH");
       const { item } = await call(
         "transfers",
         {
@@ -498,6 +509,115 @@ test("API des categories sur une base temporaire", async (t) => {
         await plan(op, 409);
         assert.equal((await report()).length, 1);
         await call("dashboard?currencyCode=CAD&accountId=" + accountId);
+      },
+    );
+    await t.test(
+      "sous-catégories, revenus récurrents et historique privé",
+      async () => {
+        const income = (
+          await call(
+            "categories",
+            { name: "Rémunération", type: "INCOME" },
+            201,
+          )
+        ).item;
+        const endpoint = "categories/" + income.id + "/subcategories";
+        const sub = (await call(endpoint, { name: "Prime" }, 201)).item;
+        await call(endpoint, { name: "Prime" }, 409);
+        await call(endpoint, { name: "Autre", userId: otherId }, 400);
+        const input = {
+          accountId,
+          financialProfileId,
+          categoryId: income.id,
+          subCategoryId: sub.id,
+          type: "INCOME",
+          description: "Revenu test",
+          transactionDate: date,
+          amountMinor: "999999999999",
+        };
+        const before = await balance(accountId);
+        await call(
+          "transactions",
+          { ...input, categoryId, type: "EXPENSE" },
+          409,
+        );
+        await call(
+          "transactions",
+          { ...input, amountMinor: "1000000000000" },
+          400,
+        );
+        const large = (await call("transactions", input, 201)).item;
+        assert.equal(
+          BigInt(await balance(accountId)),
+          BigInt(before) + 999999999999n,
+        );
+        assert.equal(large.subCategory.name, "Prime");
+        await call("transactions/" + large.id + "/cancel", {}, 200, "PATCH");
+        assert.equal(await balance(accountId), before);
+        const schedule = {
+          op: "schedule",
+          accountId,
+          financialProfileId,
+          categoryId: income.id,
+          subCategoryId: sub.id,
+          description: "Prime annuelle",
+          startDate: day,
+          frequency: "YEARLY",
+          amountMinor: "101",
+        };
+        await plan({ ...schedule, categoryId }, 409);
+        await plan(schedule);
+        assert.equal(await balance(accountId), before);
+        const series = (await call("planning")).schedules.find(
+          (s) => s.description === schedule.description,
+        );
+        const op = {
+          op: "occurrence",
+          id: series.id,
+          due: day,
+          action: "POSTED",
+        };
+        await plan(op);
+        await plan(op, 409);
+        assert.equal(BigInt(await balance(accountId)), BigInt(before) + 101n);
+        const next = (await call("planning")).schedules.find(
+          (s) => s.id === series.id,
+        );
+        await plan({ ...op, due: next.nextDueDate }, 409);
+        await plan({ ...op, due: next.nextDueDate, action: "SKIPPED" });
+        const later = (await call("planning")).schedules.find(
+          (s) => s.id === series.id,
+        );
+        await plan({ ...op, due: later.nextDueDate, action: "CANCELLED" });
+        assert.equal(BigInt(await balance(accountId)), BigInt(before) + 101n);
+        const history = await call("planning/history");
+        const events = history.items.filter(
+          (h) => h.scheduledTransaction.description === schedule.description,
+        );
+        assert.deepEqual(events.map((h) => h.status).sort(), [
+          "CANCELLED",
+          "POSTED",
+          "SKIPPED",
+        ]);
+        const results = await call(
+          "transactions?status=POSTED&subCategoryId=" + sub.id,
+        );
+        assert.equal(results.items.length, 1);
+        assert.equal(
+          results.items[0].id,
+          events.find((h) => h.status === "POSTED").transactionId,
+        );
+        await call(
+          endpoint + "/" + sub.id,
+          { name: "Prime", isActive: false },
+          200,
+          "PATCH",
+        );
+        await call("transactions", input, 409);
+        assert.equal(
+          (await call("transactions?search=Prime")).pagination.total,
+          2,
+        );
       },
     );
     await t.test(
@@ -623,6 +743,20 @@ test("API des categories sur une base temporaire", async (t) => {
         { Cookie: "" },
       );
       const second = other.headers.get("set-cookie").split(";")[0];
+      const privateHistory = await fetch(root + "planning/history", {
+        headers: { Cookie: second },
+      });
+      assert.equal(privateHistory.status, 200);
+      assert.equal((await privateHistory.json()).total, 0);
+      const otherCategory = await postSubCategory();
+      async function postSubCategory() {
+        return fetch(baseUrl + "/" + categoryId + "/subcategories", {
+          method: "POST",
+          headers: { Cookie: second, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Refus" }),
+        });
+      }
+      assert.equal(otherCategory.status, 404);
       const list = await (
         await fetch(baseUrl, { headers: { Cookie: second } })
       ).json();

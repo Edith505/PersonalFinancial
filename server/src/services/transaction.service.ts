@@ -1,3 +1,4 @@
+import { checkSubCategory } from "./category.service.js";
 import { getAccountBalances } from "./account-balances.js";
 import { prisma } from "../config/database.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -28,6 +29,7 @@ const transactionSelect = {
     },
   },
   financialProfile: { select: { id: true, name: true } },
+  subCategory: { select: { id: true, name: true } },
   category: { select: { id: true, name: true, type: true } },
   paymentCard: {
     select: { id: true, nickname: true, last4: true, isActive: true },
@@ -57,6 +59,7 @@ function serializeTransaction(transaction: SelectedTransaction) {
     account: { id: transaction.account.id, name: transaction.account.name },
     financialProfile: transaction.financialProfile,
     category: transaction.category,
+    subCategory: transaction.subCategory,
     paymentCard: transaction.paymentCard,
   };
 }
@@ -139,12 +142,16 @@ export async function listTransactions(
       ? { transactionDate: { gte: monthStart, lt: monthEnd } }
       : {}),
     ...(query.type ? { type: query.type } : {}),
+    ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.subCategoryId ? { subCategoryId: query.subCategoryId } : {}),
     ...(query.projectId ? { projectId: query.projectId } : {}),
     ...(query.search
       ? {
           OR: [
             { description: { contains: query.search } },
             { merchant: { contains: query.search } },
+            { category: { name: { contains: query.search } } },
+            { subCategory: { name: { contains: query.search } } },
           ],
         }
       : {}),
@@ -172,7 +179,10 @@ export async function listTransactions(
     const total = await tx.transaction.count({ where });
     const orderBy: Prisma.TransactionOrderByWithRelationInput[] = [];
     if (query.sort === "highest" || query.sort === "lowest") {
-      orderBy.push({ currencyCode: "asc" }, { amountMinor: query.sort === "highest" ? "desc" : "asc" });
+      orderBy.push(
+        { currencyCode: "asc" },
+        { amountMinor: query.sort === "highest" ? "desc" : "asc" },
+      );
     } else if (query.sort === "description") {
       orderBy.push({ description: "asc" });
     }
@@ -187,17 +197,33 @@ export async function listTransactions(
     });
 
     const balanceId = query.accountId ?? query.balanceAccountId;
-    const account = balanceId ? await tx.financialAccount.findFirst({
-      where: { id: balanceId, userId },
-      select: { id: true, name: true, currencyCode: true, openingBalanceMinor: true,
-        openingBalanceDate: true, currency: { select: { minorUnit: true } } },
-    }) : null;
-    const balances = account ? await getAccountBalances(tx, userId, [account], new Date()) : null;
+    const account = balanceId
+      ? await tx.financialAccount.findFirst({
+          where: { id: balanceId, userId },
+          select: {
+            id: true,
+            name: true,
+            currencyCode: true,
+            openingBalanceMinor: true,
+            openingBalanceDate: true,
+            currency: { select: { minorUnit: true } },
+          },
+        })
+      : null;
+    const balances = account
+      ? await getAccountBalances(tx, userId, [account], new Date())
+      : null;
     return {
-      balance: account && balances ? {
-        id: account.id, name: account.name, currencyCode: account.currencyCode,
-        minorUnit: account.currency.minorUnit, balanceMinor: balances.get(account.id)!.toString(),
-      } : null,
+      balance:
+        account && balances
+          ? {
+              id: account.id,
+              name: account.name,
+              currencyCode: account.currencyCode,
+              minorUnit: account.currency.minorUnit,
+              balanceMinor: balances.get(account.id)!.toString(),
+            }
+          : null,
       items: items.map(serializeTransaction),
       filterCard,
       pagination: {
@@ -259,10 +285,25 @@ export async function getTransactionOptions(userId: string) {
     const categories = await tx.category.findMany({
       where: { userId, isActive: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
-      select: { id: true, name: true, type: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        subCategories: {
+          where: { isActive: true },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        },
+      },
     });
 
+    const projects = await tx.project.findMany({
+      where: { userId, status: "ACTIVE" },
+      select: { id: true, name: true, currencyCode: true, financialProfileId: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    });
     return {
+      projects,
       profiles,
       categories,
       accounts: accounts.map((account) => ({
@@ -436,8 +477,10 @@ export async function createTransaction(
         "Cette modification est interdite.",
       );
     }
+    await checkSubCategory(tx, userId, category.id, input.subCategoryId);
     const data = {
       userId,
+      subCategoryId: input.subCategoryId ?? null,
       accountId: account.id,
       paymentCardId: input.paymentCardId ?? null,
       projectId: input.projectId ?? null,

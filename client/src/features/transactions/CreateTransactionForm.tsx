@@ -1,7 +1,7 @@
+import { SubCategoryField } from "./SubCategoryField";
 import { MoneyInput } from "@/components/feedback/MoneyInput";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import {useData} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { parseMoney } from "@/lib/parse-money";
 import {
@@ -34,7 +34,6 @@ export function CreateTransactionForm({ initialType, onCreated, onCancel }: Prop
   const [type, setType] = useState<EntryType>(initialType);
   const [accountId, setAccountId] = useState("");
   const [paymentCardId, setPaymentCardId] = useState("");
-  const {data:plan}=useData<{projects:{id:string;name:string;status:string;currencyCode:string;financialProfileId:string|null}[]}>("planning");
   const [profileId, setProfileId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -96,6 +95,7 @@ export function CreateTransactionForm({ initialType, onCreated, onCancel }: Prop
         ...(type === "EXPENSE" && paymentCardId ? { paymentCardId } : {}),
         financialProfileId: profileId,
         categoryId: selectedCategoryId,
+        subCategoryId:read("subCategory")||undefined,
         ...(type==="EXPENSE"&&read("project")?{projectId:read("project")}:{ }),
         type,
         description,
@@ -169,7 +169,8 @@ export function CreateTransactionForm({ initialType, onCreated, onCancel }: Prop
                   {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </label>
-              {type==="EXPENSE"&&<label>Projet facultatif<select key={accountId+profileId} className={fieldClass} name="project"><option value="">Sans projet</option>{plan?.projects.filter(p=>p.status==="ACTIVE"&&p.currencyCode===account?.currencyCode&&(!p.financialProfileId||p.financialProfileId===profileId)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+              <SubCategoryField category={categories.find(c=>c.id===selectedCategoryId)} fieldClass={fieldClass}/>
+              {type==="EXPENSE"&&<label>Projet facultatif<select key={accountId+profileId} className={fieldClass} name="project"><option value="">Sans projet</option>{options.projects.filter(p=>p.currencyCode===account?.currencyCode&&(!p.financialProfileId||p.financialProfileId===profileId)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
               <label className="text-sm font-medium">Montant ({account?.currencyCode})
                 <MoneyInput minorUnit={account?.minorUnit} name="amount" type="text" inputMode="decimal" required maxLength={30} placeholder="Ex. 25,50" className={fieldClass} />
               </label>
