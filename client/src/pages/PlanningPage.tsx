@@ -1,3 +1,9 @@
+import { goalTypes } from "@/features/goals/goal-types";
+import {
+  GoalEditor,
+  GoalHistory,
+  Progress,
+} from "@/features/goals/GoalTools";
 import { SubCategoryField } from "@/features/transactions/SubCategoryField";
 import { ScheduleHistory } from "@/features/schedules/ScheduleHistory";
 import { notify } from "@/lib/notify";
@@ -22,6 +28,7 @@ type Account = {
   profileId: string;
   balance: string;
   reserved: string;
+  emergency: string;
   limit: string | null;
   due: number | null;
   closing: number | null;
@@ -36,6 +43,7 @@ type Base = {
   financialProfileId: string | null;
 };
 export type Plan = {
+  asOf: string;
   accounts: Account[];
   projects: (Base & {
     startDate: string;
@@ -49,12 +57,7 @@ export type Plan = {
     targetAmountMinor: string;
     targetDate: string | null;
     type: string;
-    contributions: {
-      id: string;
-      account: { name: string };
-      amountMinor: string;
-      contributionDate: string;
-    }[];
+    reservedAccounts: string[];
   })[];
   debts: (Base & {
     linkedAccountId: string;
@@ -173,7 +176,7 @@ export function PlanningPage({ path }: { path: string }) {
     goal = path === "/goals",
     debt = path === "/debts",
     schedule = path === "/schedule";
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plan.data.asOf.slice(0, 10);
   const choices = (list: Account[]) =>
     list.map((a) => (
       <option key={a.id} value={a.id}>
@@ -197,7 +200,7 @@ export function PlanningPage({ path }: { path: string }) {
         </button>
       </div>
       <p className="hidden print:block">
-        Situation au {new Date().toLocaleString("fr-CA")}
+        Situation au {new Date(plan.data.asOf).toLocaleString("fr-CA")}
       </p>
 
       {path !== "/savings" && (
@@ -347,17 +350,7 @@ export function PlanningPage({ path }: { path: string }) {
             {goal && (
               <label>
                 Type
-                <select name="type">
-                  {options({
-                    OTHER: "Autre",
-                    EMERGENCY_FUND: "Fonds d’urgence",
-                    TRAVEL: "Voyage",
-                    VEHICLE: "Véhicule",
-                    EDUCATION: "Études",
-                    CONSTRUCTION: "Construction",
-                    INVESTMENT: "Placement",
-                  })}
-                </select>
+                <select name="type">{options(goalTypes)}</select>
               </label>
             )}
             {schedule && (
@@ -438,7 +431,8 @@ export function PlanningPage({ path }: { path: string }) {
       )}
       {path === "/savings" && (
         <p>
-          Les réserves sont déduites de l’épargne libre.{" "}
+          L’épargne générale correspond au solde du compte. Le disponible exclut
+          les réserves et le fonds d’urgence.{" "}
           <Link className="underline" to="/goals">
             Gérer les objectifs
           </Link>
@@ -451,13 +445,39 @@ export function PlanningPage({ path }: { path: string }) {
               <h2>
                 {a.name} · {a.profile}
               </h2>
-              <strong>
-                Libre {fmt(BigInt(a.balance) - BigInt(a.reserved), a.code)}
-              </strong>
-              <p>
-                Solde {fmt(a.balance, a.code)} · Réservé{" "}
-                {fmt(a.reserved, a.code)}
+              <p className="text-sm text-muted-foreground">
+                {a.active ? "Compte actif" : "Compte inactif"} · {a.code}
               </p>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                {[
+                  ["Épargne générale", a.balance],
+                  [
+                    "Réservée hors urgence",
+                    BigInt(a.reserved) - BigInt(a.emergency),
+                  ],
+                  ["Fonds d’urgence", a.emergency],
+                  ["Argent disponible", BigInt(a.balance) - BigInt(a.reserved)],
+                ].map(([title, value], i) => (
+                  <div
+                    key={String(title)}
+                    className={
+                      i === 3
+                        ? "rounded-xl bg-emerald-500/10 p-3"
+                        : "rounded-xl bg-muted/50 p-3"
+                    }
+                  >
+                    <dt className="text-sm text-muted-foreground">{title}</dt>
+                    <dd className="break-words font-semibold tabular-nums">
+                      {fmt(value, a.code)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {BigInt(a.balance) < BigInt(a.reserved) && (
+                <p className="text-destructive">
+                  Le solde ne couvre plus les réserves.
+                </p>
+              )}
             </article>
           ))}
         {schedule &&
@@ -578,22 +598,43 @@ export function PlanningPage({ path }: { path: string }) {
         {goal &&
           goals.map((g) => (
             <article key={g.id} className={box}>
-              <h2>
-                {g.name} {g.type === "EMERGENCY_FUND" && "· Fonds d’urgence"}
-              </h2>
-              <p>
-                {g.description} {g.targetDate}
+              <h2 className="text-lg font-semibold">{g.name}</h2>
+              <p className="text-sm text-muted-foreground">
+                {goalTypes[g.type]} ·{" "}
+                {g.financialProfileId
+                  ? (profiles.find((p) => p.id === g.financialProfileId)
+                      ?.name ?? "Profil inactif")
+                  : "Tous les profils"}{" "}
+                · {g.currencyCode}
               </p>
+              {g.description && <p>{g.description}</p>}
               <strong>
                 {fmt(g.saved, g.currencyCode)} sur{" "}
                 {fmt(g.targetAmountMinor, g.currencyCode)}
               </strong>
-              <progress
-                className="block w-full"
-                aria-label="Progression"
-                value={Number(g.saved)}
-                max={Number(g.targetAmountMinor)}
+              <Progress
+                amount={BigInt(g.saved)}
+                target={BigInt(g.targetAmountMinor)}
+                label="Progression"
               />
+              <p>
+                {BigInt(g.saved) >= BigInt(g.targetAmountMinor)
+                  ? "Objectif atteint"
+                  : "Reste à réserver " +
+                    fmt(
+                      BigInt(g.targetAmountMinor) - BigInt(g.saved),
+                      g.currencyCode,
+                    )}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {g.targetDate
+                  ? (g.targetDate < today &&
+                    BigInt(g.saved) < BigInt(g.targetAmountMinor)
+                      ? "Date cible dépassée · "
+                      : "Date cible · ") + g.targetDate
+                  : "Sans date cible"}
+              </p>
+              <GoalEditor goal={g} unit={unit(g.currencyCode)} done={done} />
               <Action
                 done={done}
                 save={(v) =>
@@ -609,7 +650,16 @@ export function PlanningPage({ path }: { path: string }) {
                 <label>
                   Compte d’épargne
                   <select name="account" required>
-                    {choices(savings.filter((a) => a.code === g.currencyCode))}
+                    {choices(
+                      savings.filter(
+                        (a) =>
+                          a.code === g.currencyCode &&
+                          (g.reservedAccounts.includes(a.id) ||
+                            (a.active &&
+                              (!g.financialProfileId ||
+                                g.financialProfileId === a.profileId))),
+                      ),
+                    )}
                   </select>
                 </label>
                 <label>
@@ -624,45 +674,79 @@ export function PlanningPage({ path }: { path: string }) {
                   <input required name="amount" inputMode="decimal" />
                 </label>
               </Action>
-              <details>
-                <summary>20 dernières contributions</summary>
-                {g.contributions.map((c) => (
-                  <p key={c.id}>
-                    {c.contributionDate.slice(0, 10)} · {c.account.name} ·{" "}
-                    {fmt(c.amountMinor, g.currencyCode)}
-                  </p>
-                ))}
-              </details>
+              <GoalHistory goal={g} unit={unit(g.currencyCode)} />
             </article>
           ))}
         {debt &&
           debts.map((d) => {
             const a = accounts.find((x) => x.id === d.linkedAccountId)!;
             const due = BigInt(a.balance) < 0n ? -BigInt(a.balance) : 0n;
+            const next = d.nextDueDate ?? a.nextPayment;
             return (
               <article className={box} key={d.id}>
                 <h2>
                   {d.name} · {a.name} · {a.profile}
                 </h2>
-                <strong>Solde dû {fmt(due, a.code)}</strong>
-                <p>
-                  Initial {fmt(d.originalAmountMinor, a.code)} · Remboursements
-                  enregistrés ici {fmt(d.paid, a.code)}
-                </p>
-                <progress
-                  aria-label="Part remboursée"
-                  max={Number(d.originalAmountMinor)}
-                  value={Math.max(
-                    0,
-                    Number(d.originalAmountMinor) - Number(due),
+                <div className="rounded-xl bg-muted/50 p-4 space-y-2">
+                  <strong className="text-xl">
+                    {due === 0n
+                      ? "Dette soldée"
+                      : "Solde dû " + fmt(due, a.code)}
+                  </strong>
+                  <p>Montant initial · {fmt(d.originalAmountMinor, a.code)}</p>
+                  <p>Capital remboursé dans FinTrack · {fmt(d.paid, a.code)}</p>
+                  <Progress
+                    label="Réduction du solde initial"
+                    amount={BigInt(d.originalAmountMinor) - due}
+                    target={BigInt(d.originalAmountMinor)}
+                  />
+                  {due > BigInt(d.originalAmountMinor) && (
+                    <p>Le solde actuel dépasse le montant initial.</p>
                   )}
-                />
-                <p>
-                  {d.nextDueDate}{" "}
-                  {d.annualInterestRate && d.annualInterestRate + " %"}{" "}
-                  {d.minimumPaymentMinor &&
-                    " · Minimum " + fmt(d.minimumPaymentMinor, a.code)}
-                </p>
+                </div>
+                {due > 0n && (
+                  <>
+                    <p
+                      className={next && next < today ? "text-destructive" : ""}
+                    >
+                      {next && next < today
+                        ? "Échéance dépassée"
+                        : "Prochaine échéance"}{" "}
+                      · {next ?? "Non définie"}
+                      {!d.nextDueDate && next && " (cycle du compte)"}
+                    </p>
+                    {d.annualInterestRate && (
+                      <p>Taux annuel · {d.annualInterestRate} %</p>
+                    )}
+                    {d.minimumPaymentMinor && (
+                      <p>Minimum · {fmt(d.minimumPaymentMinor, a.code)}</p>
+                    )}
+                    <details>
+                      <summary className="cursor-pointer font-medium">
+                        Modifier l’échéance
+                      </summary>
+                      <Action
+                        done={done}
+                        save={(v) =>
+                          send({ op: "debtDue", id: d.id, due: v.due || null })
+                        }
+                      >
+                        <label>
+                          Prochaine échéance
+                          <input
+                            name="due"
+                            type="date"
+                            defaultValue={d.nextDueDate ?? ""}
+                          />
+                        </label>
+                        <p className="text-sm text-muted-foreground">
+                          Effacez la date pour utiliser le cycle du compte, s’il
+                          existe.
+                        </p>
+                      </Action>
+                    </details>
+                  </>
+                )}
                 {due > 0n && (
                   <Action
                     label="Enregistrer le remboursement"

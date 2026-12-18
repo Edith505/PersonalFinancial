@@ -22,6 +22,15 @@ const info = {
   financialProfileId: id.optional(),
   currencyCode: z.string().length(3),
 };
+const goalType = z.enum([
+  "EMERGENCY_FUND",
+  "EDUCATION",
+  "VEHICLE",
+  "TRAVEL",
+  "CONSTRUCTION",
+  "INVESTMENT",
+  "OTHER",
+]);
 const command = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("project"),
@@ -40,16 +49,18 @@ const command = z.discriminatedUnion("op", [
     ...info,
     targetDate: date.optional(),
     targetAmountMinor: money,
-    type: z.enum([
-      "EMERGENCY_FUND",
-      "EDUCATION",
-      "VEHICLE",
-      "TRAVEL",
-      "CONSTRUCTION",
-      "INVESTMENT",
-      "OTHER",
-    ]),
+    type: goalType,
   }),
+  z.strictObject({
+    op: z.literal("editGoal"),
+    id,
+    name,
+    type: goalType,
+    targetDate: date.nullable(),
+    targetAmountMinor: money,
+    description: z.string().trim().max(1000),
+  }),
+  z.strictObject({ op: z.literal("debtDue"), id, due: date.nullable() }),
   z.strictObject({
     op: z.literal("reserve"),
     id,
@@ -180,6 +191,21 @@ planning.post("/planning", async (req, res) => {
       const { op, ...fields } = v;
       const g = await tx.financialGoal.create({ data: { userId, ...fields } });
       await audit("FINANCIAL_GOAL", g.id);
+    } else if (v.op === "editGoal") {
+      const { op, id, ...data } = v;
+      const updated = await tx.financialGoal.updateMany({
+        where: { userId, id },
+        data,
+      });
+      check(updated.count === 1, "Objectif indisponible.");
+      await audit("FINANCIAL_GOAL", id, "UPDATE");
+    } else if (v.op === "debtDue") {
+      const updated = await tx.debt.updateMany({
+        where: { userId, id: v.id },
+        data: { nextDueDate: v.due },
+      });
+      check(updated.count === 1, "Dette indisponible.");
+      await audit("DEBT", v.id, "UPDATE");
     } else if (v.op === "reserve") {
       const g = await tx.financialGoal.findFirst({
         where: { userId, id: v.id },
@@ -203,6 +229,11 @@ planning.post("/planning", async (req, res) => {
           "Réserve insuffisante pour cet objectif sur ce compte.",
         );
       else {
+        check(
+          !g.financialProfileId ||
+            g.financialProfileId === a.financialProfileId,
+          "Choisissez un compte du profil de cet objectif.",
+        );
         await active(tx, userId, a.id);
         const balance =
           (await getAccountBalances(tx, userId, [a], now)).get(a.id) ?? 0n;
@@ -454,23 +485,19 @@ planning.get("/planning", async (_, res) => {
   const goals = await prisma.financialGoal.findMany({
     omit: { userId: true },
     where: { userId },
-    include: {
-      contributions: {
-        take: 20,
-        orderBy: { contributionDate: "desc" },
-        select: {
-          id: true,
-          amountMinor: true,
-          contributionDate: true,
-          account: { select: { name: true } },
-        },
-      },
-    },
   });
+  const emergencyIds = new Set(
+    goals.filter((g) => g.type === "EMERGENCY_FUND").map((g) => g.id),
+  );
   const debts = await prisma.debt.findMany({
     omit: { userId: true },
     where: { userId },
-    include: { payments: { select: { principalAmountMinor: true } } },
+    include: {
+      payments: {
+        where: { transfer: { status: "POSTED", transferDate: { lte: asOf } } },
+        select: { principalAmountMinor: true },
+      },
+    },
   });
   const schedules = await prisma.scheduledTransaction.findMany({
     omit: { userId: true },
@@ -486,6 +513,7 @@ planning.get("/planning", async (_, res) => {
   const total = (rows: typeof reserves) =>
     rows.reduce((n, r) => n + (r._sum.amountMinor ?? 0n), 0n);
   res.json({
+    asOf,
     accounts: accounts.map((a) => ({
       id: a.id,
       name: a.name,
@@ -496,6 +524,11 @@ planning.get("/planning", async (_, res) => {
       code: a.currencyCode,
       unit: a.currency.minorUnit,
       balance: balances.get(a.id) ?? 0n,
+      emergency: total(
+        reserves.filter(
+          (r) => r.accountId === a.id && emergencyIds.has(r.financialGoalId),
+        ),
+      ),
       reserved: total(reserves.filter((r) => r.accountId === a.id)),
       limit: a.creditLimitMinor,
       due: a.paymentDueDay,
@@ -509,6 +542,11 @@ planning.get("/planning", async (_, res) => {
     })),
     goals: goals.map((g) => ({
       ...g,
+      reservedAccounts: reserves
+        .filter(
+          (r) => r.financialGoalId === g.id && (r._sum.amountMinor ?? 0n) > 0n,
+        )
+        .map((r) => r.accountId),
       saved: total(reserves.filter((r) => r.financialGoalId === g.id)),
     })),
     debts: debts.map(({ payments, ...d }) => ({
@@ -556,4 +594,31 @@ planning.get("/planning/history", async (req, res) => {
     }),
   ]);
   res.json({ items, total, pages: Math.ceil(total / 10) });
+});
+planning.get("/planning/contributions", async (req, res) => {
+  const userId = await getCurrentUserId();
+  const { goalId, page } = parse(
+    z.strictObject({
+      goalId: id,
+      page: z.coerce.number().int().min(1).max(100000).default(1),
+    }),
+    req.query,
+  );
+  const where = { userId, financialGoalId: goalId };
+  const [total, items] = await prisma.$transaction([
+    prisma.goalContribution.count({ where }),
+    prisma.goalContribution.findMany({
+      where,
+      orderBy: [{ contributionDate: "desc" }, { id: "desc" }],
+      skip: (page - 1) * 10,
+      take: 10,
+      select: {
+        id: true,
+        amountMinor: true,
+        contributionDate: true,
+        account: { select: { name: true } },
+      },
+    }),
+  ]);
+  res.json({ total, items });
 });

@@ -380,11 +380,64 @@ test("API des categories sur une base temporaire", async (t) => {
         BigInt(prior.available) - 1500n,
       );
       await plan(op, 409);
+      const update = {
+        op: "editGoal",
+        id,
+        name: "Urgence",
+        description: "Sécurité",
+        targetDate: day,
+        type: "EMERGENCY_FUND",
+        targetAmountMinor: "7000",
+      };
+      await plan({ ...update, id: "missing" }, 409);
+      await plan({ ...update, currencyCode: "MGA" }, 400);
+      await plan(update);
+      const state = await call("planning");
+      assert.equal(state.goals[0].targetDate, day);
+      assert.equal(state.goals[0].saved, "1500");
+      assert.equal(
+        state.accounts.find((a) => a.id === savings).emergency,
+        "1500",
+      );
+      assert.deepEqual(await forecast(), {
+        ...prior,
+        reserved: "1500",
+        available: String(BigInt(prior.available) - 1500n),
+      });
+      await plan({ ...update, targetDate: null });
+      assert.equal((await call("planning")).goals[0].targetDate, null);
       await plan({ ...op, release: true });
       assert.deepEqual(await forecast(), prior);
       assert.equal((await call("planning")).goals[0].saved, "0");
       assert.equal(await balance(savings), "2000");
     });
+    await t.test(
+      "historique paginé sans dépense ni mouvement de solde",
+      async () => {
+        const id = (await call("planning")).goals[0].id;
+        const route = "planning/contributions?goalId=" + id;
+        for (let i = 0; i < 10; i++)
+          for (const release of [false, true])
+            await plan({
+              op: "reserve",
+              id,
+              accountId: savings,
+              amount: "1",
+              release,
+            });
+        const rows = [];
+        for (const page of [1, 2, 3])
+          rows.push(...(await call(route + "&page=" + page)).items);
+        assert.equal(new Set(rows.map((c) => c.id)).size, 22);
+        assert.equal(rows[0].amountMinor, "-1");
+        assert.equal(
+          (await call("planning/contributions?goalId=missing")).total,
+          0,
+        );
+        assert.equal(await balance(savings), "2000");
+        assert.deepEqual(await report(), []);
+      },
+    );
     await t.test("virement, change, frais et annulation atomique", async () => {
       const body = {
         sourceAccountId: accountId,
@@ -440,6 +493,11 @@ test("API des categories sur une base temporaire", async (t) => {
         await plan({ op: "pay", id, accountId, amount: "300" });
         assert.equal((await forecast()).available, prior.available);
         assert.equal((await forecast()).obligations, "-200");
+        await plan({ op: "debtDue", id, due: day });
+        const debt = (await call("planning")).debts[0];
+        assert.equal(debt.nextDueDate, day);
+        assert.equal(debt.paid, "300");
+        await plan({ op: "debtDue", id, due: null });
         assert.equal(await balance(credit), "-200");
         assert.equal(await balance(accountId), "9700");
         assert.deepEqual(await report(), []);
