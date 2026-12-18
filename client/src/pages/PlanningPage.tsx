@@ -1,9 +1,6 @@
+import { ProjectCard, ProjectStatus } from "@/features/projects/ProjectCard";
 import { goalTypes } from "@/features/goals/goal-types";
-import {
-  GoalEditor,
-  GoalHistory,
-  Progress,
-} from "@/features/goals/GoalTools";
+import { GoalEditor, GoalHistory, Progress } from "@/features/goals/GoalTools";
 import { SubCategoryField } from "@/features/transactions/SubCategoryField";
 import { ScheduleHistory } from "@/features/schedules/ScheduleHistory";
 import { notify } from "@/lib/notify";
@@ -13,10 +10,7 @@ import { Link } from "react-router";
 import { Action, api, box, useData } from "@/lib/api";
 import { formatMoney } from "@/lib/format-money";
 import { parseMoney } from "@/lib/parse-money";
-import type {
-  TransactionOptions,
-  TransactionsResponse,
-} from "@/features/transactions/transactions-api";
+import type { TransactionOptions } from "@/features/transactions/transactions-api";
 type Account = {
   id: string;
   name: string;
@@ -50,6 +44,11 @@ export type Plan = {
     endDate: string | null;
     status: string;
     spent: string;
+    breakdown: {
+      categoryId: string | null;
+      name: string;
+      amountMinor: string;
+    }[];
     budgetAmountMinor: string | null;
   })[];
   goals: (Base & {
@@ -91,13 +90,6 @@ const titles: Record<string, string> = {
   "/schedule": "Échéances",
   "/savings": "Épargne",
 };
-const phases = {
-  ACTIVE: "En cours",
-  PAUSED: "En pause",
-  PLANNED: "Prévu",
-  COMPLETED: "Terminé",
-  ARCHIVED: "Archivé",
-};
 const options = (items: Record<string, string>) =>
   Object.entries(items).map(([key, label]) => (
     <option key={key} value={key}>
@@ -112,35 +104,6 @@ const frequencies: Record<string, string> = {
   QUARTERLY: "Chaque trimestre",
   YEARLY: "Chaque année",
 };
-function History({ id }: { id: string }) {
-  const [page, set] = useState(1);
-  const { data, loading } = useData<TransactionsResponse>(
-    "transactions?projectId=" + encodeURIComponent(id) + "&page=" + page,
-  );
-  if (!data) return loading;
-  return (
-    <div>
-      {data.items.map((t) => (
-        <p key={t.id}>
-          {t.transactionDate.slice(0, 10)} · {t.category?.name} ·{" "}
-          {t.description} ·{" "}
-          {formatMoney(t.amountMinor, t.minorUnit, t.currencyCode)}{" "}
-          {t.status === "CANCELLED" && "(annulée)"}
-        </p>
-      ))}
-      <button disabled={page === 1} onClick={() => set(page - 1)}>
-        Précédent
-      </button>{" "}
-      · {page} ·{" "}
-      <button
-        disabled={page >= data.pagination.totalPages}
-        onClick={() => set(page + 1)}
-      >
-        Suivant
-      </button>
-    </div>
-  );
-}
 export function PlanningPage({ path }: { path: string }) {
   const plan = useData<Plan>("planning"),
     opt = useData<TransactionOptions>("transactions/options"),
@@ -206,14 +169,13 @@ export function PlanningPage({ path }: { path: string }) {
       {path !== "/savings" && (
         <details className={box}>
           <summary className="cursor-pointer font-semibold">
-            Ajouter{" "}
             {project
-              ? "un projet"
+              ? "Nouveau projet"
               : goal
-                ? "un objectif"
+                ? "Ajouter un objectif"
                 : debt
-                  ? "une dette"
-                  : "une échéance"}
+                  ? "Ajouter une dette"
+                  : "Ajouter une échéance"}
           </summary>
           <Action
             label="Créer"
@@ -232,6 +194,7 @@ export function PlanningPage({ path }: { path: string }) {
                 return send({
                   ...common,
                   op: "project",
+                  status: v.status,
                   startDate: v.start,
                   endDate: v.end || undefined,
                   budgetAmountMinor: v.amount ? amount(v.amount) : undefined,
@@ -400,6 +363,7 @@ export function PlanningPage({ path }: { path: string }) {
                   : "Montant"}
               <input name="amount" required={!project} inputMode="decimal" />
             </label>
+            {project && <ProjectStatus />}
             {(schedule || project) && (
               <label>
                 Début (UTC)
@@ -438,7 +402,7 @@ export function PlanningPage({ path }: { path: string }) {
           </Link>
         </p>
       )}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         {path === "/savings" &&
           savings.map((a) => (
             <article className={box} key={a.id}>
@@ -556,44 +520,18 @@ export function PlanningPage({ path }: { path: string }) {
           ))}
         {project &&
           projects.map((p) => (
-            <article className={box} key={p.id}>
-              <h2>
-                {p.name} · {p.startDate} {p.endDate}
-              </h2>
-              <p>{p.description}</p>
-              <strong>Dépenses {fmt(p.spent, p.currencyCode)}</strong>
-              {p.budgetAmountMinor && (
-                <>
-                  <p>
-                    Budget {fmt(p.budgetAmountMinor, p.currencyCode)} · Reste{" "}
-                    {fmt(
-                      BigInt(p.budgetAmountMinor) - BigInt(p.spent),
-                      p.currencyCode,
-                    )}
-                  </p>
-                  <progress
-                    aria-label="Budget utilisé"
-                    value={Number(p.spent)}
-                    max={Number(p.budgetAmountMinor)}
-                  />
-                </>
-              )}
-              <Action
-                done={done}
-                save={(v) => send({ op: "phase", id: p.id, status: v.status })}
-              >
-                <label>
-                  Statut
-                  <select name="status" defaultValue={p.status}>
-                    {options(phases)}
-                  </select>
-                </label>
-              </Action>
-              <details>
-                <summary>Historique</summary>
-                <History id={p.id} />
-              </details>
-            </article>
+            <ProjectCard
+              key={p.id}
+              project={p}
+              unit={unit(p.currencyCode)}
+              profile={
+                p.financialProfileId
+                  ? (profiles.find((x) => x.id === p.financialProfileId)
+                      ?.name ?? "Profil inactif")
+                  : "Tous les profils"
+              }
+              done={done}
+            />
           ))}
         {goal &&
           goals.map((g) => (

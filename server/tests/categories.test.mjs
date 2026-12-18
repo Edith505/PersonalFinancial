@@ -883,6 +883,73 @@ test("API des categories sur une base temporaire", async (t) => {
         0,
       );
     });
+    await t.test(
+      "projets : dépenses uniques, statuts, historique et répartition",
+      async () => {
+        const project = {
+          op: "project",
+          name: "Voyage",
+          currencyCode: "CAD",
+          startDate: day,
+          financialProfileId,
+        };
+        await plan({ ...project, status: "INVALID" }, 400);
+        await plan({ ...project, status: "PLANNED", budgetAmountMinor: "500" });
+        const read = async () =>
+          (await call("planning")).projects.find((p) => p.name === "Voyage");
+        const { id, status } = await read();
+        assert.equal(status, "PLANNED");
+        const input = {
+          projectId: id,
+          accountId,
+          categoryId,
+          financialProfileId,
+          type: "EXPENSE",
+          transactionDate: date,
+          description: "Projet D5",
+          amountMinor: "320",
+          status: "POSTED",
+        };
+        await call("transactions", input, 409);
+        await plan({ op: "phase", id, status: "ACTIVE" });
+        const otherCategory = (
+          await call("categories", { name: "Loisirs D5", type: "EXPENSE" }, 201)
+        ).item.id;
+        const before = (await call("transactions")).pagination.total;
+        const first = (await call("transactions", input, 201)).item;
+        await call(
+          "transactions",
+          { ...input, categoryId: otherCategory, amountMinor: "200" },
+          201,
+        );
+        await call("transactions", { ...input, status: "PENDING" }, 201);
+        const global = await call("transactions?pageSize=100");
+        assert.equal(global.pagination.total, before + 3);
+        assert.equal(global.items.filter((t) => t.id === first.id).length, 1);
+        const history = await call("transactions?projectId=" + id);
+        assert.equal(history.pagination.total, 3);
+        assert.ok(history.items.some((t) => t.id === first.id));
+        const p = await read();
+        assert.equal(p.spent, "520");
+        assert.deepEqual(
+          p.breakdown.map((c) => [c.categoryId, c.amountMinor]),
+          [
+            [categoryId, "320"],
+            [otherCategory, "200"],
+          ],
+        );
+        await call("transactions/" + first.id + "/cancel", {}, 200, "PATCH");
+        await plan({ op: "phase", id, status: "ARCHIVED" });
+        assert.equal((await read()).spent, "200");
+        await plan({ ...project, name: "Libre" });
+        const free = (await call("planning")).projects.find(
+          (p) => p.name === "Libre",
+        );
+        assert.equal(free.budgetAmountMinor, null);
+        assert.equal(free.status, "ACTIVE");
+        assert.deepEqual(free.breakdown, []);
+      },
+    );
     await t.test("isolation, rotation, révocation et déconnexion", async () => {
       const other = await post(
         "login",

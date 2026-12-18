@@ -31,9 +31,17 @@ const goalType = z.enum([
   "INVESTMENT",
   "OTHER",
 ]);
+const projectStatus = z.enum([
+  "ACTIVE",
+  "PAUSED",
+  "COMPLETED",
+  "ARCHIVED",
+  "PLANNED",
+]);
 const command = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("project"),
+    status: projectStatus.default("ACTIVE"),
     ...info,
     startDate: date,
     endDate: date.optional(),
@@ -42,7 +50,7 @@ const command = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("phase"),
     id,
-    status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED", "PLANNED"]),
+    status: projectStatus,
   }),
   z.strictObject({
     op: z.literal("goal"),
@@ -174,7 +182,7 @@ planning.post("/planning", async (req, res) => {
     if (v.op === "project") {
       const { op, ...fields } = v;
       const p = await tx.project.create({
-        data: { userId, ...fields, status: "ACTIVE" },
+        data: { userId, ...fields },
       });
       await audit("PROJECT", p.id);
     } else if (v.op === "phase") {
@@ -473,15 +481,44 @@ planning.get("/planning", async (_, res) => {
     omit: { userId: true },
   });
   const costs = await prisma.transaction.groupBy({
-    by: ["projectId"],
+    by: ["projectId", "categoryId"],
     where: {
       userId,
       status: "POSTED",
       type: "EXPENSE",
       projectId: { not: null },
+      transactionDate: { lte: asOf },
     },
     _sum: { amountMinor: true },
   });
+  const categories = await prisma.category.findMany({
+    where: {
+      userId,
+      id: {
+        in: [
+          ...new Set(
+            costs.flatMap((c) => (c.categoryId ? [c.categoryId] : [])),
+          ),
+        ],
+      },
+    },
+    select: { id: true, name: true },
+  });
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const breakdowns = new Map<
+    string,
+    { categoryId: string | null; name: string; amountMinor: bigint }[]
+  >();
+  for (const c of costs) {
+    if (!c.projectId) continue;
+    const rows = breakdowns.get(c.projectId) ?? [];
+    rows.push({
+      categoryId: c.categoryId,
+      name: (c.categoryId && names.get(c.categoryId)) || "Sans catégorie",
+      amountMinor: c._sum.amountMinor ?? 0n,
+    });
+    breakdowns.set(c.projectId, rows);
+  }
   const goals = await prisma.financialGoal.findMany({
     omit: { userId: true },
     where: { userId },
@@ -536,10 +573,21 @@ planning.get("/planning", async (_, res) => {
       nextClosing: nextCycleDay(a.statementClosingDay, asOf),
       closing: a.statementClosingDay,
     })),
-    projects: projects.map((p) => ({
-      ...p,
-      spent: costs.find((c) => c.projectId === p.id)?._sum.amountMinor ?? 0n,
-    })),
+    projects: projects.map((p) => {
+      const breakdown = breakdowns.get(p.id) ?? [];
+      breakdown.sort((a, b) =>
+        a.amountMinor === b.amountMinor
+          ? a.name.localeCompare(b.name, "fr")
+          : a.amountMinor > b.amountMinor
+            ? -1
+            : 1,
+      );
+      return {
+        ...p,
+        breakdown,
+        spent: breakdown.reduce((sum, row) => sum + row.amountMinor, 0n),
+      };
+    }),
     goals: goals.map((g) => ({
       ...g,
       reservedAccounts: reserves
