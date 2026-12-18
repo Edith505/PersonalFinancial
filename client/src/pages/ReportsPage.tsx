@@ -1,3 +1,4 @@
+import { ExportButtons, type Section } from "@/features/reports/ExportButtons";
 import { Link } from "react-router";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import { formatMoney } from "@/lib/format-money";
 import { Button } from "@/components/ui/button";
 type Named = { id: string; name: string };
 type Choices = {
+  owner: string;
   accounts: (Named & { currencyCode: string })[];
   profiles: Named[];
   categories: (Named & { type: string })[];
@@ -33,9 +35,29 @@ type Row = {
   project: Named | null;
   account: Named;
   financialProfile: Named;
-  paymentCard: { nickname: string; last4: string } | null;
+  paymentCard: { id: string; nickname: string; last4: string } | null;
 };
-type Report = { rows: Row[]; unit: number; created: string };
+type Report = {
+  summary?: {
+    columns: string[];
+    lines: { labels: string[]; amounts: (string | null)[] }[];
+    note: string;
+  };
+  rows: Row[];
+  unit: number;
+  created: string;
+};
+const kinds: Record<string, string> = {
+  flow: "Flux de trésorerie",
+  income: "Revenus",
+  expense: "Dépenses",
+  budgets: "Budgets",
+  accounts: "Comptes",
+  cards: "Cartes",
+  debts: "Dettes",
+  savings: "Épargne",
+  projects: "Projets",
+};
 const dimensions = {
   month: "Mois",
   category: "Catégorie",
@@ -74,7 +96,8 @@ export function ReportsPage({
   month?: string;
 }) {
   const opts = useData<Choices>("reports/options");
-  const today = new Date().toISOString().slice(0, 10);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [draft, pick] = useState(path === "/income" ? "income" : "flow");
   const [params, set] = useState(
     () =>
       new URLSearchParams({
@@ -94,6 +117,13 @@ export function ReportsPage({
   const [dimension, choose] = useState(
     path === "/income" ? "category" : "month",
   );
+  const kind =
+    params.get("kind") ??
+    (params.get("type") === "INCOME"
+      ? "income"
+      : params.get("type") === "EXPENSE"
+        ? "expense"
+        : "flow");
   const report = useData<Report>("reports?" + params.toString());
   if (!opts.data) return opts.loading;
   const o = opts.data;
@@ -127,14 +157,47 @@ export function ReportsPage({
       ],
     ],
   ];
+  const visible = filters.filter(([key]) => {
+    if (key === "type")
+      return (
+        draft === "cards" ||
+        (draft === "flow" && (path === "/analytics" || !!card))
+      );
+    if (
+      key === "financialProfileId" ||
+      ["flow", "income", "expense", "cards"].includes(draft)
+    )
+      return true;
+    if (draft === "budgets") return key === "categoryId";
+    if (draft === "projects") return key === "projectId";
+    return key === "accountId";
+  });
   const currency = params.get("currencyCode")!;
   const money = (n: bigint) =>
     formatMoney(String(n), report.data?.unit ?? 2, currency);
+  const labels = new Map<string, string>();
   const map = new Map<string, { income: bigint; expense: bigint }>();
   let income = 0n,
     expense = 0n;
   for (const row of report.data?.rows ?? []) {
-    const key = group(row, dimension),
+    const label = group(row, dimension);
+    const id = (
+      {
+        account: row.account.id,
+        profile: row.financialProfile.id,
+        card: row.paymentCard?.id,
+        category: row.category?.id,
+        project: row.project?.id,
+      } as Record<string, string | undefined>
+    )[dimension];
+    const identity = JSON.stringify([label, id]);
+    if (!labels.has(identity)) {
+      let candidate = label;
+      for (let n = 2; map.has(candidate); n++)
+        candidate = label + " (" + n + ")";
+      labels.set(identity, candidate);
+    }
+    const key = labels.get(identity)!,
       entry = map.get(key) ?? { income: 0n, expense: 0n };
     if (row.type === "INCOME") {
       income += BigInt(row.amountMinor);
@@ -151,16 +214,110 @@ export function ReportsPage({
     Revenus: Number(v.income) / scale,
     Dépenses: Number(v.expense) / scale,
   }));
+  const summary = report.data?.summary;
+  const title = kinds[kind]!;
+  const meta = [
+    "Propriétaire · " + o.owner,
+    "Du " +
+      params.get("from") +
+      " au " +
+      params.get("to") +
+      " inclus · UTC · " +
+      currency,
+    filters
+      .filter(([k]) => params.has(k))
+      .map(
+        ([k, label, list]) =>
+          label +
+          " · " +
+          (list.find((x) => x.id === params.get(k))?.name ?? "Indisponible"),
+      )
+      .join(" / ") || "Tous les profils et comptes",
+    report.data
+      ? "Généré le " + new Date(report.data.created).toLocaleString("fr-CA")
+      : "",
+    summary?.note ??
+      "Opérations comptabilisées, hors virements et ajustements.",
+  ];
+  if (summary ? !summary.lines.length : !chart.length)
+    meta.push("Aucune donnée pour cette sélection.");
+  const sections: Section[] = [];
+  if (summary) {
+    const rows = summary.lines.map((line) => [
+      ...line.labels,
+      ...line.amounts.map((v) => (v === null ? "Non défini" : BigInt(v))),
+    ]);
+    const first = summary.lines[0];
+    if (first)
+      rows.push([
+        kind === "budgets" ? "Total des lignes" : "Total",
+        ...first.labels.slice(1).map(() => ""),
+        ...first.amounts.map((_, i) =>
+          summary.lines.every((l) => l.amounts[i] === null)
+            ? "Non défini"
+            : summary.lines.reduce((n, l) => n + BigInt(l.amounts[i] ?? 0), 0n),
+        ),
+      ]);
+    sections.push({ headers: summary.columns, rows });
+  } else {
+    sections.push({
+      headers: [
+        dimensions[dimension as keyof typeof dimensions],
+        "Revenus",
+        "Dépenses",
+        "Net",
+      ],
+      rows: [
+        ...Array.from(map, ([name, v]) => [
+          name,
+          v.income,
+          v.expense,
+          v.income - v.expense,
+        ]),
+        ["Total", income, expense, income - expense],
+      ],
+    });
+    sections.push({
+      headers: [
+        "Date UTC",
+        "Description",
+        "Compte",
+        "Profil",
+        "Catégorie",
+        "Projet",
+        "Carte",
+        "Montant",
+      ],
+      rows: (report.data?.rows ?? []).map((r) => [
+        r.transactionDate.slice(0, 10),
+        r.description,
+        r.account.name,
+        r.financialProfile.name,
+        r.category?.name ?? "",
+        r.project?.name ?? "",
+        r.paymentCard ? group(r, "card") : "",
+        BigInt(r.amountMinor) * (r.type === "INCOME" ? 1n : -1n),
+      ]),
+    });
+  }
   return (
     <section className="space-y-5 report">
-      <h1 className="flex items-center gap-3 text-3xl font-semibold"><ModuleIcon path={path} className="size-7 print:hidden" />
+      <h1 className="flex items-center gap-3 text-3xl font-semibold">
+        <ModuleIcon path={path} className="size-7 print:hidden" />
         {path === "/income"
           ? "Revenus"
           : path === "/analytics"
             ? "Analyses"
-            : "Rapport financier"}
+            : "Centre de rapports"}
       </h1>
-      {path==="/income"&&<Link className="inline-flex text-sm font-medium underline print:hidden" to="/transactions?type=INCOME">Consulter ou ajouter un revenu</Link>}
+      {path === "/income" && (
+        <Link
+          className="inline-flex text-sm font-medium underline print:hidden"
+          to="/transactions?type=INCOME"
+        >
+          Consulter ou ajouter un revenu
+        </Link>
+      )}
       <form
         className={box + " action print:hidden"}
         onSubmit={(e) => {
@@ -169,10 +326,33 @@ export function ReportsPage({
           new FormData(e.currentTarget).forEach((v, k) => {
             if (v) q.set(k, String(v));
           });
+          if (draft === "income" || draft === "expense")
+            q.set("type", draft.toUpperCase());
+          else if (draft !== "flow") q.set("kind", draft);
+          choose(
+            draft === "cards"
+              ? "card"
+              : draft === "expense" || draft === "income"
+                ? "category"
+                : "month",
+          );
+          if (q.toString() === params.toString()) report.reload();
           set(q);
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {path === "/reports" && !card && (
+            <label>
+              Rapport
+              <select value={draft} onChange={(e) => pick(e.target.value)}>
+                {Object.entries(kinds).map(([key, name]) => (
+                  <option key={key} value={key}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Du (UTC)
             <input
@@ -199,7 +379,7 @@ export function ReportsPage({
               ))}
             </select>
           </label>
-          {filters.map(([key, label, list]) =>
+          {visible.map(([key, label, list]) =>
             (key === "type" && path === "/income") ||
             (key === "paymentCardId" && card) ? (
               <input
@@ -223,6 +403,9 @@ export function ReportsPage({
             ),
           )}
         </div>
+        <p className="text-sm text-muted-foreground">
+          Propriétaire · {o.owner} · Période maximale de 366 jours
+        </p>
         <Button type="submit">Générer le rapport</Button>
       </form>
       {!report.data ? (
@@ -230,125 +413,115 @@ export function ReportsPage({
       ) : (
         <>
           <div className={box}>
-            <p>
-              Du {params.get("from")} au {params.get("to")} inclus · UTC ·{" "}
-              {currency}
-            </p>
-            <p>
-              {filters
-                .filter(([key]) => params.has(key))
-                .map(
-                  ([key, label, list]) =>
-                    label +
-                    " · " +
-                    list.find((x) => x.id === params.get(key))?.name,
-                )
-                .join(" / ")}
-            </p>
-            <p className="text-sm">
-              Généré le {new Date(report.data.created).toLocaleString("fr-CA")}{" "}
-              · Opérations comptabilisées, hors virements et ajustements
-            </p>
-            <div className="grid gap-4 md:grid-cols-3 text-lg font-semibold">
-              <p>Revenus {money(income)}</p>
-              <p>Dépenses {money(expense)}</p>
-              <p>Net {money(income - expense)}</p>
+            <h2 className="text-xl font-semibold">{title}</h2>
+            <div className="space-y-1 text-sm text-muted-foreground">
+              {meta.map((m, i) => (
+                <p key={i}>{m}</p>
+              ))}
             </div>
-            <div className="flex gap-4 flex-wrap print:hidden">
-              <label>
-                Regrouper par{" "}
-                <select
-                  className="bg-background border rounded-lg p-2"
-                  value={dimension}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  {Object.entries(dimensions).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button onClick={() => window.print()}>Imprimer / PDF</Button>
-            </div>
+            {!summary && (
+              <>
+                <div className="grid gap-4 md:grid-cols-3 text-lg font-semibold">
+                  <p>Revenus {money(income)}</p>
+                  <p>Dépenses {money(expense)}</p>
+                  <p>Net {money(income - expense)}</p>
+                </div>
+                <label className="print:hidden">
+                  Regrouper par{" "}
+                  <select
+                    className="rounded-lg border bg-background p-2"
+                    value={dimension}
+                    onChange={(e) => choose(e.target.value)}
+                  >
+                    {Object.entries(dimensions).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <ExportButtons
+              document={{
+                title,
+                meta,
+                sections,
+                unit: report.data.unit,
+                currency,
+                file: [
+                  "FinTrack",
+                  kind,
+                  currency,
+                  params.get("from"),
+                  params.get("to"),
+                ].join("-"),
+              }}
+            />
           </div>
-          {chart.length === 0 ? (
-            <p>Aucune opération pour cette sélection.</p>
-          ) : (
-            <>
-              <div className={box + " print:hidden"}>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={chart}>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="Revenus" fill="#0d9488" />
-                    <Bar dataKey="Dépenses" fill="#6366f1" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="overflow-x-auto">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>
-                        {dimensions[dimension as keyof typeof dimensions]}
-                      </th>
-                      <th>Revenus</th>
-                      <th>Dépenses</th>
-                      <th>Net</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Array.from(map, ([key, v]) => (
-                      <tr key={key}>
-                        <td>{key}</td>
-                        <td>{money(v.income)}</td>
-                        <td>{money(v.expense)}</td>
-                        <td>{money(v.income - v.expense)}</td>
+
+          {!summary && chart.length > 0 && (
+            <div className={box + " print:hidden"}>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={chart}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="Revenus" fill="#0d9488" />
+                  <Bar dataKey="Dépenses" fill="#6366f1" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          {sections.map(
+            ({ headers, rows }, i) =>
+              rows.length > 0 && (
+                <div key={i} className="overflow-x-auto">
+                  <table>
+                    <caption className="py-2 text-left font-semibold">
+                      {i
+                        ? "Détail des opérations"
+                        : summary
+                          ? title
+                          : "Synthèse"}
+                    </caption>
+                    <thead>
+                      <tr>
+                        {headers.map((h) => (
+                          <th scope="col" key={h}>
+                            {h}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="overflow-x-auto">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date UTC</th>
-                      <th>Description</th>
-                      <th>Compte / profil</th>
-                      <th>Catégorie / projet</th>
-                      <th>Montant</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.data.rows.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.transactionDate.slice(0, 10)}</td>
-                        <td>
-                          {r.description} {r.paymentCard && group(r, "card")}
-                        </td>
-                        <td>
-                          {r.account.name} · {r.financialProfile.name}
-                        </td>
-                        <td>
-                          {r.category?.name} {r.project?.name}
-                        </td>
-                        <td>
-                          {money(
-                            BigInt(r.amountMinor) *
-                              (r.type === "INCOME" ? 1n : -1n),
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, j) => (
+                        <tr
+                          key={j}
+                          className={
+                            !i && j === rows.length - 1
+                              ? "bg-muted font-semibold"
+                              : ""
+                          }
+                        >
+                          {r.map((v, k) => (
+                            <td
+                              key={k}
+                              className={
+                                typeof v === "bigint" ? "tabular-nums" : ""
+                              }
+                            >
+                              {typeof v === "bigint" ? money(v) : v}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ),
           )}
         </>
       )}

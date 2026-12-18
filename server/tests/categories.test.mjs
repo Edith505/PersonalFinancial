@@ -950,6 +950,36 @@ test("API des categories sur une base temporaire", async (t) => {
         assert.deepEqual(free.breakdown, []);
       },
     );
+    await t.test(
+      "rapports filtrés, réserves et périmètre propriétaire",
+      async () => {
+        const url =
+          "reports?from=" + day + "&to=" + day + "&currencyCode=CAD&kind=";
+        const lines = async (kind) => (await call(url + kind)).summary.lines;
+        assert.equal(
+          (await lines("accounts&accountId=" + savings))[0].amounts[2],
+          await balance(savings),
+        );
+        assert.equal((await lines("savings"))[0].amounts[2], "0");
+        assert.deepEqual(
+          (await lines("projects")).find((r) => r.labels[0] === "Voyage")
+            .amounts,
+          ["500", "200", "200", "300"],
+        );
+        assert.equal((await lines("debts"))[0].amounts[0], "500");
+        assert.equal(
+          (await lines("budgets&categoryId=" + categoryId))[0].amounts[0],
+          "400",
+        );
+        assert.deepEqual(
+          await lines("accounts&financialProfileId=" + other.id),
+          [],
+        );
+        assert.ok((await call(url + "cards")).rows.every((t) => t.paymentCard));
+        await call(url + "accounts&userId=" + otherId, undefined, 400);
+        await call(url + "debts&categoryId=" + categoryId, undefined, 409);
+      },
+    );
     await t.test("isolation, rotation, révocation et déconnexion", async () => {
       const other = await post(
         "login",
