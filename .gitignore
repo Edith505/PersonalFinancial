@@ -20,3 +20,5 @@ Thumbs.db
 
 # Client Prisma généré
 /server/src/generated/prisma/
+*.fintrack
+*.fintrack.tmp

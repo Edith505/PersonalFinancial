@@ -6,7 +6,7 @@ import { env } from "./env.js";
 
 const relativePath = env.DATABASE_URL.slice("file:./".length);
 
-const databasePath = fileURLToPath(
+export const databasePath = fileURLToPath(
   new URL(`../../${relativePath}`, import.meta.url),
 );
 

@@ -72,7 +72,22 @@ npm run dev
 
 L’initialisation crée un utilisateur local, un profil et les devises CAD et MGA. Commencer par les paramètres, puis créer un compte et des catégories. Le seed de démonstration refuse la base personnelle. Pour changer de base, arrêter le serveur, changer la variable et redémarrer. Les données ne sont pas transférées.
 
-Pour sauvegarder, arrêter tous les processus qui utilisent SQLite, copier la base et ses éventuels fichiers annexes dans un dossier privé chiffré, puis vérifier la copie. Garder les sauvegardes hors du dépôt. Tester une restauration sur une copie avant tout remplacement.
+## Sauvegardes locales
+
+Ouvrir **Paramètres > Sauvegarde et restauration**. Vérifier le nom de la base avant de commencer. Les archives sont destinées aux bases individuelles de FinTrack. Elles contiennent les données financières, préférences et journaux de la base sélectionnée. Le compte de connexion, son mot de passe, les sessions et les codes d’activation en sont exclus.
+
+1. Choisir **Créer une sauvegarde**, une fréquence et une phrase secrète unique de 16 caractères minimum. Garder cette phrase dans un gestionnaire de mots de passe séparé. Elle ne peut pas être récupérée par FinTrack.
+2. Utiliser le chemin affiché pour ouvrir le dossier `FinTrack-sauvegardes` du profil système qui exécute le serveur. Conserver les fichiers `.fintrack` dans un dossier privé et copier régulièrement une archive sur un second support. Ne pas utiliser les fichiers temporaires `.tmp`.
+3. Pour contrôler une copie, choisir **Vérifier ou restaurer un fichier**, sélectionner l’archive et saisir sa phrase. La vérification seule laisse la base intacte.
+4. Pour revenir à cette version, fermer les autres onglets et arrêter les outils externes qui modifient la base. Contrôler la date et les nombres de comptes et d’opérations. Saisir le mot de passe actuel du compte puis **RESTAURER**. Cette action remplace les données financières et les préférences. Elle conserve les identifiants actuels. Se reconnecter et vérifier les soldes. Pour annuler une restauration, reprendre la procédure avec la copie `avant-restauration` et la phrase de l’archive restaurée.
+
+La planification crée une première copie immédiatement, puis toutes les 1, 6 ou 24 heures pendant le fonctionnement du serveur. La clé dérivée reste en mémoire après déconnexion. Arrêter la planification depuis les paramètres pour libérer la clé. La réactiver après redémarrage, changement du mot de passe ou restauration. Aucune purge automatique. Surveiller l’espace disponible et actualiser le panneau pour vérifier la dernière tentative.
+
+### Fonctionnement et reprise
+
+Une transaction de lecture SQLite donne une vue cohérente des écritures validées, y compris en mode WAL. FinTrack exporte les lignes des tables financières en préservant les entiers, puis chiffre le contenu en AES-256-GCM avec une clé dérivée par scrypt. Chaque fichier utilise un nouvel IV. Le serveur relit le fichier temporaire, vérifie le chiffrement et rejoue les données dans une base en mémoire avec le schéma local, les contraintes, `integrity_check` et `foreign_key_check`. Il renomme ensuite le fichier. La restauration utilise `BEGIN IMMEDIATE`, crée une sauvegarde de secours vérifiée avant le remplacement et annule la transaction en cas d’échec. Voir la [documentation des transactions SQLite](https://www.sqlite.org/lang_transaction.html).
+
+Chaque archive chiffrée est limitée à 16 Mio et exige un propriétaire unique, le même identifiant interne, le même nom de base et le même schéma. Ne restaurer que ses propres archives de confiance. Le nom de fichier indique la base et la date. Pour une perte totale du poste, réinstaller la version correspondante et préparer une base vide de même type avec ses migrations et son compte local selon les étapes ci-dessus, puis vérifier l’archive avant de restaurer. La vérification refuse les bases incompatibles. Une copie sur le seul disque du serveur ne couvre pas la perte du disque.
 
 ## Architecture et développement
 
@@ -104,6 +119,5 @@ Voir la [revue de sécurité](docs/security.md) pour les contrôles et leurs lim
 ## Améliorations envisagées
 
 - Récupération de compte avec vérification d’identité.
-- Sauvegardes chiffrées intégrées et restauration guidée.
 - Export de rapports volumineux par lots et rapprochement avec des relevés importés.
 - Prévisions d’intérêts et prise en charge de plusieurs fuseaux horaires.

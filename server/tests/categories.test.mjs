@@ -45,6 +45,8 @@ test("API des categories sur une base temporaire", async (t) => {
       database.close();
     }
 
+    process.env.USERPROFILE = temporaryRoot;
+    process.env.HOME = temporaryRoot;
     process.env.DATABASE_URL = "file:./prisma/demo.db";
     process.env.FRONTEND_ORIGIN = "http://127.0.0.1:5173";
     process.env.PORT = "3001";
@@ -119,6 +121,116 @@ test("API des categories sur une base temporaire", async (t) => {
       where: { id: ownerId },
     });
     assert.match(owner.passwordHash, /^\$argon2id\$/);
+    const backups = new URL("../backups", authUrl).href;
+    async function backupCall(path, body, status = 200) {
+      const r = await fetch(backups + path, {
+        method: "POST",
+        headers: {
+          "Content-Type": path
+            ? "application/vnd.fintrack+json"
+            : "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      const value = await r.json();
+      assert.equal(r.status, status, JSON.stringify(value));
+      return value;
+    }
+    const phrase = randomBytes(24).toString("hex");
+    await t.test(
+      "sauvegarde, vérification, refus et récupération atomique",
+      async () => {
+        const state = await (await fetch(backups)).json();
+        assert.equal(path.dirname(state.folder), temporaryRoot);
+        const file = (name) => readFile(path.join(state.folder, name), "utf8");
+        await backupCall("", { op: "create", phrase: "court" }, 400);
+        let scheduled;
+        const original = globalThis.setInterval;
+        const clock = t.mock.method(
+          globalThis,
+          "setInterval",
+          (callback, delay, ...args) => {
+            if (delay === 6 * 3600000) scheduled = callback;
+            return original(callback, delay, ...args);
+          },
+        );
+        const auto = await backupCall("", { op: "auto", phrase, hours: 6 });
+        clock.mock.restore();
+        assert.equal(auto.hours, 6);
+        scheduled();
+        const latest = await (await fetch(backups)).json();
+        assert.notEqual(latest.last, auto.name);
+        await backupCall("/verify", {
+          phrase,
+          archive: await file(latest.last),
+        });
+        assert.equal((await backupCall("", { op: "stop" })).hours, 0);
+        const saved = await backupCall("", { op: "create", phrase });
+        const archive = await file(saved.name);
+        assert.notEqual(archive, await file(auto.name));
+        assert.ok(!archive.includes(ownerId));
+        await prisma.category.create({
+          data: { userId: ownerId, name: "Temporaire", type: "EXPENSE" },
+        });
+        await backupCall("/verify", { phrase: phrase + "x", archive }, 400);
+        await backupCall(
+          "/verify",
+          { phrase, archive: archive.slice(0, -6) + "abcdef" },
+          400,
+        );
+        const { proof } = await backupCall("/verify", { phrase, archive });
+        const input = {
+          proof,
+          archive,
+          phrase,
+          password: credentials.password,
+          confirmation: "RESTAURER",
+        };
+        await backupCall("/restore", { ...input, confirmation: "non" }, 400);
+        await backupCall("/restore", { ...input, password: "incorrect" }, 403);
+        await backupCall(
+          "/restore",
+          { ...input, archive: await file(auto.name) },
+          409,
+        );
+        assert.equal(await prisma.category.count(), 1);
+        const competing = new DatabaseSync(
+          path.join(temporaryRoot, "prisma", "demo.db"),
+        );
+        try {
+          competing.exec(
+            "BEGIN IMMEDIATE; UPDATE Category SET name='Non validé'",
+          );
+          const concurrent = await backupCall("", { op: "create", phrase });
+          competing.exec("ROLLBACK");
+          await backupCall("/verify", {
+            phrase,
+            archive: await file(concurrent.name),
+          });
+          competing.exec(
+            "CREATE TRIGGER simulate_failure BEFORE UPDATE ON User BEGIN SELECT RAISE(ABORT, 'rollback'); END;",
+          );
+          await backupCall("/restore", input, 409);
+          assert.equal(
+            (await prisma.category.findFirstOrThrow()).name,
+            "Temporaire",
+          );
+          competing.exec("DROP TRIGGER simulate_failure");
+        } finally {
+          competing.close();
+        }
+        const restored = await backupCall("/restore", input);
+        assert.equal(await prisma.category.count(), 0);
+        assert.equal((await fetch(backups)).status, 401);
+        const loginResponse = await post("login", credentials);
+        assert.equal(loginResponse.status, 200);
+        cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+        await backupCall("/verify", {
+          phrase,
+          archive: await file(restored.safety),
+        });
+      },
+    );
     await prisma.user.create({
       data: {
         id: otherId,
@@ -146,6 +258,7 @@ test("API des categories sur une base temporaire", async (t) => {
     }
 
     await t.test("isolation du proprietaire et liste vide", async () => {
+      await backupCall("", { op: "create", phrase }, 409);
       const result = await request();
       assert.equal(result.status, 200);
       assert.deepEqual(result.body.items, []);

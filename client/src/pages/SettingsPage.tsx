@@ -1,3 +1,4 @@
+import {BackupPanel} from "@/features/backups/BackupPanel";
 import { ModuleIcon } from "@/components/navigation/ModuleIcon";
 import { Link } from "react-router";
 import { AuthForm } from "@/features/auth/AuthGate";
@@ -78,6 +79,7 @@ export function SettingsPage() {
         <p className="my-3 text-sm">Modifier le mot de passe ferme toutes vos sessions.</p>
         <AuthForm mode="password" />
       </div>
+      <BackupPanel/>
       <nav className="flex flex-wrap gap-4 underline">
         <Link to="/profiles"><ModuleIcon path="/profiles" className="mr-2 inline-block size-4 align-text-bottom" />Profils</Link>
         <Link to="/categories"><ModuleIcon path="/categories" className="mr-2 inline-block size-4 align-text-bottom" />Catégories</Link>
